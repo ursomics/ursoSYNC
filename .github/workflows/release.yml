@@ -110,6 +110,9 @@ jobs:
           dist/ursoSYNC/ursoSYNC --version
       - name: Make .deb and .tar.gz
         run: packaging/linux/build_linux.sh "$(python -c 'from ursosync import __version__ as v; print(v)')"
+      - name: Make the AppImage (the other Linux files are still published if this step fails)
+        continue-on-error: true
+        run: packaging/linux/build_appimage.sh "$(python -c 'from ursosync import __version__ as v; print(v)')"
       - uses: actions/upload-artifact@v4
         with:
           name: linux

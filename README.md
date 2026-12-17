@@ -77,7 +77,8 @@ Get the file for your system from the **Releases** page:
 | macOS, Intel | `ursoSYNC-<version>-macOS-Intel.dmg` |
 | Windows 10/11 | `ursoSYNC-Setup-<version>.exe` (or the portable `…-windows-portable.zip`) |
 | Linux (Debian, Ubuntu, Mint) | `ursoSYNC-<version>-linux-amd64.deb` |
-| Linux (any distribution) | `ursoSYNC-<version>-linux-x86_64.tar.gz`, then run `./ursoSYNC/install.sh` |
+| Linux (any distribution) | `ursoSYNC-<version>-linux-x86_64.AppImage`: right-click → Properties → allow executing (or run `chmod +x` on it), then double-click |
+| Linux (any distribution, alternative) | `ursoSYNC-<version>-linux-x86_64.tar.gz`, then run `./ursoSYNC/install.sh` |
 
 They are built automatically by GitHub (see [docs/RELEASING.md](docs/RELEASING.md)). The Mac installers are signed with an Apple Developer ID and notarized by Apple, so they open normally.
 The Windows installer is not code-signed yet: click *More info → Run anyway* if SmartScreen appears.

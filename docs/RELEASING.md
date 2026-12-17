@@ -18,7 +18,7 @@ To change the artwork, replace those files. If only the PNG is replaced and the 
 4. Open the **Actions** tab: the *release* workflow runs for about 5 to 10 minutes.
 5. When it is green, the release page has:
    - `ursoSYNC-<version>-macOS-AppleSilicon.dmg` and `ursoSYNC-<version>-macOS-Intel.dmg`
-   - `ursoSYNC-<version>-linux-amd64.deb` and `ursoSYNC-<version>-linux-x86_64.tar.gz`
+   - `ursoSYNC-<version>-linux-amd64.deb`, `ursoSYNC-<version>-linux-x86_64.AppImage` and `ursoSYNC-<version>-linux-x86_64.tar.gz`
    - `ursoSYNC-Setup-<version>.exe` (Windows installer)
    - `ursoSYNC-<version>-windows-portable.zip` (no installation; unzip and run `ursoSYNC.exe`)
    - `SHA256SUMS.txt`
