@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ursosync"
+version = "0.4.0"
+description = "Back up and sync folders between computers and drives (macOS, Linux, Windows), with a desktop window (PySide6) and a web page version."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["PySide6>=6.5", "paramiko; sys_platform == 'win32'"]
+authors = [{ name = "Ursus (@ursomics)" }]
+keywords = ["backup", "rsync", "sync", "gui", "macos", "linux", "windows"]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3",
+  "Topic :: System :: Archiving :: Backup",
+]
+
+[project.scripts]
+ursosync = "ursosync.__main__:main"
+
+[project.optional-dependencies]
+dev = ["pytest", "pyinstaller", "pillow"]
+
+[tool.setuptools]
+packages = ["ursosync"]
+
+[tool.setuptools.package-data]
+ursosync = ["assets/*", "assets/*/*", "webui/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

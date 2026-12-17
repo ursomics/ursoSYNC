@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+*.egg-info/
+.venv/
+.DS_Store
+packaging/icons/placeholder.png
+build/
+dist/
+dist-installers/
+*.spec
+*.p12
+*.pfx
+*.pem
+.env

@@ -1,0 +1,131 @@
+name: release
+
+# Builds the installers for every system and attaches them to a GitHub Release:
+#   macOS Apple Silicon (.dmg)   macOS Intel (.dmg)   Windows (Setup .exe + portable .zip)   Linux (.deb + .tar.gz)
+# Start it by publishing a release with a tag like v0.5.0 (see docs/RELEASING.md),
+# or run it by hand from the Actions tab (the files then appear as downloadable "artifacts").
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  HIDDEN: --hidden-import ursosync.gui_qt --hidden-import ursosync.web
+  EXCLUDE: --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets --exclude-module PySide6.Qt3DCore --exclude-module PySide6.QtQuick --exclude-module PySide6.QtQml --exclude-module PySide6.QtMultimedia --exclude-module PySide6.QtCharts --exclude-module PySide6.QtDataVisualization
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-14, label: AppleSilicon, arch: arm64 }
+          - { runner: macos-15-intel, label: Intel, arch: x86_64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pyinstaller pillow PySide6
+      - name: Import the Developer ID certificate (when the secrets exist)
+        env:
+          P12: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          P12_PASS: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          if [ -z "$P12" ]; then echo "No certificate secret: the Mac build will be ad-hoc signed."; exit 0; fi
+          KC="$RUNNER_TEMP/build.keychain-db"; KCPASS=$(uuidgen)
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KCPASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPASS" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASS" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCPASS" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -s "$KC"
+          rm -f "$RUNNER_TEMP/cert.p12"
+      - name: Build ursoSYNC.app
+        run: |
+          pyinstaller --noconfirm --windowed --name ursoSYNC \
+            --icon packaging/icons/ursosync.icns --osx-bundle-identifier com.ursomics.ursosync \
+            --paths . $HIDDEN $EXCLUDE --add-data "ursosync/assets:ursosync/assets" --add-data "ursosync/webui:ursosync/webui" \
+            packaging/ursosync_app.py
+          dist/ursoSYNC.app/Contents/MacOS/ursoSYNC --version
+      - name: Sign, make the .dmg, notarize
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: packaging/macos/sign_and_dmg.sh ${{ matrix.label }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.label }}
+          path: "*.dmg"
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pyinstaller pillow paramiko PySide6
+      - name: Build ursoSYNC.exe (folder)
+        shell: bash
+        run: |
+          pyinstaller --noconfirm --windowed --name ursoSYNC \
+            --icon packaging/icons/ursosync.ico \
+            --paths . $HIDDEN $EXCLUDE --hidden-import paramiko --add-data "ursosync/assets;ursosync/assets" --add-data "ursosync/webui;ursosync/webui" \
+            packaging/ursosync_app.py
+          test -f dist/ursoSYNC/ursoSYNC.exe
+      - name: Installer and portable zip
+        shell: pwsh
+        run: |
+          $v = python -c "from ursosync import __version__ as v; print(v)"
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" packaging\windows\ursosync.iss
+          Compress-Archive -Path dist\ursoSYNC -DestinationPath "dist-installers\ursoSYNC-$v-windows-portable.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist-installers/*
+
+  linux:
+    runs-on: ubuntu-22.04   # an older Linux keeps the download working on many distributions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libegl1
+      - run: python -m pip install pyinstaller pillow PySide6
+      - name: Build and check
+        run: |
+          pyinstaller --noconfirm --windowed --name ursoSYNC --paths . $HIDDEN $EXCLUDE \
+            --add-data "ursosync/assets:ursosync/assets" --add-data "ursosync/webui:ursosync/webui" packaging/ursosync_app.py
+          dist/ursoSYNC/ursoSYNC --version
+      - name: Make .deb and .tar.gz
+        run: packaging/linux/build_linux.sh "$(python -c 'from ursosync import __version__ as v; print(v)')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist-installers/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [mac, windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - run: cd files && sha256sum * > SHA256SUMS.txt && ls -la
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: files/*
+          generate_release_notes: true

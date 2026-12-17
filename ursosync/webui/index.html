@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ursoSYNC™</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32.png">
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
+<style>
+:root{--fs:1;
+--bg:#1b1c1f;--side:#151618;--card:#232428;--bd:#34363b;--input:#17181b;--fg:#dcdde0;--bright:#fff;--dim:#8b8e96;
+--accent:#4b8bf5;--btn:#3b79e0;--btnh:#5189ea;--btn2:#2d2f34;--btn2h:#383b41;--sel:#2a4372;--hover:#26282d;--term:#141517;
+--ok:#6fcf8a;--err:#f27f6e;--warn:#e0b341;--head:#79a8f7}
+:root[data-theme=light]{--bg:#f4f5f8;--side:#e9ebf0;--card:#fff;--bd:#d3d7de;--input:#fff;--fg:#22262d;--bright:#000;--dim:#667085;
+--accent:#2e63cd;--btn:#2e63cd;--btnh:#3d73dd;--btn2:#e3e6ec;--btn2h:#d7dbe3;--sel:#cfdcf6;--hover:#dfe3ea;--term:#fff;
+--ok:#1d8a3f;--err:#c0392b;--warn:#9a6b00;--head:#2e63cd}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:calc(14px*var(--fs))/1.5 -apple-system,"Segoe UI",system-ui,Roboto,sans-serif;
+display:grid;grid-template-columns:var(--sw,290px) 9px 1fr;grid-template-rows:1fr 26px;grid-template-areas:"side grip main" "stat stat stat";overflow:hidden}
+#side{grid-area:side;background:var(--side);overflow:auto;padding:16px 14px 12px;display:flex;flex-direction:column;gap:6px}
+#grip{grid-area:grip;cursor:col-resize;display:grid;place-items:center;background:var(--bg)}
+#grip i{width:3px;height:3px;border-radius:50%;background:var(--bd);box-shadow:0 8px 0 var(--bd),0 -8px 0 var(--bd)}
+#grip:hover i{background:var(--accent);box-shadow:0 8px 0 var(--accent),0 -8px 0 var(--accent)}
+.brand{display:flex;gap:10px;align-items:center;margin-bottom:10px}.brand img{width:44px;height:44px}
+.brand .n{font-size:1.5em;color:var(--bright);line-height:1.1}.brand .n b{color:var(--accent)}.brand .t{color:var(--dim);font-size:.9em}
+.sect{color:var(--dim);font-size:.78em;font-weight:700;letter-spacing:.09em;margin:6px 0 2px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:26px 1fr;column-gap:10px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer}
+.nav button:hover{background:var(--hover)}.nav button.on{background:var(--sel)}
+.nav .c{grid-row:1/3;width:24px;height:24px;border-radius:50%;border:1.6px solid var(--dim);display:grid;place-items:center;font-size:.78em;font-weight:700;color:var(--dim)}
+.nav .on .c{border-color:var(--accent);color:var(--accent)}
+.nav .done .c{background:var(--ok);border-color:var(--ok);color:#fff}.nav .bad .c{background:var(--err);border-color:var(--err);color:#fff}
+.nav .on:not(.done):not(.bad) .c{background:var(--accent);color:#fff}
+.nav .ti{font-weight:700;color:var(--fg)}.nav .on .ti{color:var(--bright)}.nav .su{font-size:.82em;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav.tools .c{border-radius:50%}
+.sp{flex:1;min-height:6px}
+.seg{display:flex;background:var(--btn2);border-radius:7px;padding:3px;gap:2px}
+.seg button{all:unset;flex:1;text-align:center;padding:4px 6px;border-radius:6px;cursor:pointer;color:var(--dim)}
+.seg button:hover:not(.on){background:var(--btn2h)}.seg button.on{background:var(--accent);color:#fff}
+.foot{color:var(--dim);font-size:.85em;margin-top:4px}
+button.b{background:var(--btn2);color:var(--fg);border:0;border-radius:7px;padding:8px 14px;cursor:pointer;font:inherit}
+button.b:hover{background:var(--btn2h)}
+button.p{background:var(--btn);color:#fff;font-weight:700}button.p:hover{background:var(--btnh)}
+button.b:disabled{opacity:.45;cursor:default}
+button.full{width:100%}
+button.flat{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;padding:2px 4px;border-radius:5px}button.flat:hover{background:var(--hover)}
+#main{grid-area:main;overflow:auto;min-width:0}
+.page{display:none;max-width:980px;margin:0 auto;padding:26px 32px 28px}.page.on{display:block}
+h1{font-size:1.9em;margin:0 0 4px;color:var(--bright);font-weight:700}
+h2{font-size:1.15em;margin:0 0 6px;color:var(--bright);font-weight:700}
+.sub{color:var(--dim);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px 18px 16px;margin:14px 0}
+.about{border-left:3px solid var(--accent);border-radius:8px}
+.about .hd{display:flex;align-items:center}.about .hd h2{margin:0;flex:1}
+.about .flow{color:var(--accent);font-weight:600;margin:6px 0}
+.about p{margin:4px 0}
+label.f{display:block;font-weight:700;margin:10px 0 4px}
+.help{color:var(--dim);font-size:.9em;margin:4px 0 6px}
+input[type=text],input[type=password],select,textarea{width:100%;background:var(--input);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:7px 9px;font:inherit;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.row{display:flex;gap:8px;align-items:center}.row>input,.row>select{flex:1}
+.chk{display:flex;align-items:center;gap:8px;margin:6px 0 0;cursor:pointer;user-select:none}
+.chk input{appearance:none;-webkit-appearance:none;width:16px;height:16px;border:1.5px solid var(--dim);border-radius:4px;background:var(--input);cursor:pointer;flex:none;display:grid;place-items:center}
+.chk input:checked{background:var(--btn);border-color:var(--btn)}
+.chk input:checked::after{content:"";width:8px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.chkhelp{margin-left:24px}
+.nextrow{display:flex;justify-content:space-between;margin-top:6px}
+.term{background:var(--term);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:calc(12px*var(--fs))/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;overflow:auto}
+#log{height:300px}#problems{min-height:180px}#alog{height:280px}
+.err{color:var(--err)}.ok{color:var(--ok)}.head{color:var(--head)}.warn{color:var(--warn)}.dim{color:var(--dim)}
+.badge{background:var(--err);color:#fff;border-radius:9px;padding:0 6px;margin-left:6px;font-size:.78em}
+#banner{width:100%;max-height:120px;object-fit:contain;display:none}
+#guide{white-space:pre-wrap;font:calc(13px*var(--fs))/1.55 ui-monospace,Menlo,Consolas,monospace}
+#stat{grid-area:stat;background:var(--side);color:var(--dim);display:flex;align-items:center;padding:0 12px;gap:18px;font-size:.85em;white-space:nowrap;overflow:hidden}
+#stat .r{margin-left:auto}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:9}#modal.on{display:grid}
+#box{background:var(--card);border:1px solid var(--bd);border-radius:10px;width:min(560px,92vw);max-height:80vh;display:flex;flex-direction:column;box-shadow:0 12px 40px #000a}
+#box h3{margin:0;padding:14px 16px 6px;font-size:1.05em;color:var(--bright)}
+#box .body{padding:6px 16px;overflow:auto;flex:1}
+#box .mfoot{padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--bd)}
+.dir{padding:5px 8px;border-radius:5px;cursor:pointer}.dir:hover{background:var(--sel)}
+.path{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--head);margin:4px 0 8px;word-break:break-all}
+@media (max-width:820px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr 26px;grid-template-areas:"side" "main" "stat"}#grip{display:none}#side{max-height:44vh}.page{padding:18px}}
+</style>
+</head>
+<body>
+<aside id="side">
+  <div class="brand"><img id="mark" src="/assets/brand/ursoSYNC-mark-256.png" alt=""><div><div class="n">urso<b>SYNC</b>™</div><div class="t">Back up &amp; sync folders</div></div></div>
+  <div class="sect">STEPS</div><div class="nav" id="steps"></div>
+  <button class="b p full" id="siderun">▶&nbsp; Back up now</button>
+  <div class="sect" style="margin-top:12px">TOOLS</div><div class="nav tools" id="tools"></div>
+  <div class="sp"></div>
+  <div class="sect">TEXT SIZE</div>
+  <div class="seg" id="fsz"><button data-s="0.9" style="font-size:11px">A</button><button data-s="1" style="font-size:14px">A</button><button data-s="1.2" style="font-size:17px">A</button></div>
+  <div class="sect">APPEARANCE</div>
+  <div class="seg" id="thm"><button data-t="light">☀ Light</button><button data-t="auto">Auto</button><button data-t="dark">☾ Dark</button></div>
+  <div class="foot">ursoSYNC™ {{VERSION}} · MIT<br>© 2026 Ursus (@ursomics)<br>Brand art is not MIT-licensed.</div>
+</aside>
+<div id="grip" title="Drag to resize"><i></i></div>
+<main id="main">
+  <section class="page" id="p-folder"></section>
+  <section class="page" id="p-targets"></section>
+  <section class="page" id="p-options"></section>
+  <section class="page" id="p-schedule"></section>
+  <section class="page" id="p-run"></section>
+  <section class="page" id="p-problems"><h1>Problems</h1><p class="sub">Anything wrong with the current settings shows up here.</p><div class="card"><div class="term" id="problems"></div></div></section>
+  <section class="page" id="p-assist"><h1>Ask Claude</h1><p class="sub">Describe a change to this app and Claude Code makes it. A restore point is saved first.</p>
+    <div class="card"><div class="term" id="alog"></div><textarea id="aprompt" rows="2" style="margin-top:10px" placeholder="Describe a change to ursoSYNC, e.g. make the sidebar wider"></textarea>
+    <div class="row" style="margin-top:8px"><button class="b p" id="asend">Send</button><button class="b" id="aundo">Undo last change</button><span style="flex:1"></span></div></div></section>
+  <section class="page" id="p-guide"><h1>Guide</h1><p class="sub">Quick start and keyboard shortcuts.</p><div class="card"><div id="guide"></div></div></section>
+</main>
+<footer id="stat"><span id="sbusy">Ready</span><span id="smsg"></span><span class="r">ursoSYNC™ {{VERSION}}</span></footer>
+<div id="modal"><div id="box"><h3 id="mtitle"></h3><div class="body" id="mbody"></div><div class="mfoot" id="mfoot"></div></div></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+let S=null, page="folder", last=0, saveTimer=null, ranOk=false;
+const STEPS=[["folder","Folder","Choose what to back up"],["targets","Targets","Other computer, external drive"],["options","Options","Deletions, drive type, engine"],["schedule","Schedule","Run it automatically"],["run","Back up","Preview, run, watch the log"]];
+const TOOLS=[["problems","Problems","Check the settings"],["assist","Ask Claude","Change this app with Claude Code"],["guide","Guide","Quick start and shortcuts"]];
+const ABOUT={
+folder:["Pick the folder whose contents you want to keep safe.",["The folder","Choose a folder","Its copy"],"Everything inside the folder is copied, including sub-folders. Nothing is changed in the original.","Choose a folder you can recognize, for example Documents/Projects."],
+targets:["Say where the copy goes: another computer, an external drive, or both.",["Source folder","Copy over SSH / to a drive","Backup folder"],"One-way makes a backup (this computer is the master). Two-way keeps both sides equal and never deletes anything; if both sides changed a file the older one is kept as .conflict.","Turn on Remote Login (SSH) on the other computer first, then set up the secure login once."],
+options:["Safety and engine. Most people keep the defaults.",["Backup","Rules","Same backup"],"Mirror deletions makes a one-way backup an exact copy; it is OFF by default so nothing is lost by accident. The exFAT option skips file permissions that those drives cannot store.","Run a Preview first when you turn mirror deletions on."],
+schedule:["Let your computer run the backup for you.",["Saved settings","Timer","Automatic backup"],"A background job runs the saved settings every hour, 6 hours, day, or at login, even when this page is closed. Choose Off to remove it.","Use Preview once before you turn the schedule on."],
+run:["Check what will happen, then do it.",["Your settings","rsync / built-in engine","Backup + log"],"Preview (dry run) lists what would be copied and changes nothing. Back up now does the real copy. The log shows every file as it goes.","Read the Preview log first. Stop cancels a running backup safely."]};
+const GUIDE=`ursoSYNC guide
+
+1. On the receiving computer turn on its SSH server: Mac = System Settings > General >
+   Sharing > Remote Login; Linux = install and start openssh-server.
+2. Step 1 Folder: choose the folder to back up.
+3. Step 2 Targets: tick "Other computer", pick it (Scan, or type its name), enter its
+   username and folder, then click "Set up secure login..." once. For an external drive,
+   tick "External drive" and pick the drive.
+4. Pick the mode for each target:
+     One-way  - a backup; this computer is the master.
+     Two-way  - changes sync both ways; deletions are never propagated; if both sides
+                changed a file the older version is kept as name.ext.conflict-<time>.
+5. Step 5 Back up: run "Preview (dry run)", read the log, then "Back up now".
+6. Step 4 Schedule runs it automatically.
+
+Shortcuts:  Ctrl+Enter = back up now   Ctrl+Shift+Enter = preview`;
+async function api(path,body){
+  const opt=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"ursosync"},body:JSON.stringify(body)};
+  const r=await fetch(path,opt); if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error||r.statusText); return r.json();
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const store={get:(k,d)=>{try{return localStorage.getItem("ursosync."+k)||d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem("ursosync."+k,v)}catch(e){}}};
+function logClass(l){const s=l.trimStart();
+  if(s.startsWith("ERROR")||s.includes("WITH PROBLEMS"))return"err";
+  if(s.startsWith("OK")||s.endsWith("finished OK ==="))return"ok";
+  if(s.startsWith("===")||s.startsWith("---"))return"head";
+  if(s.startsWith("deleting")||s.startsWith("Stopped")||s.includes("CONFLICT"))return"warn";
+  if(s.startsWith("$ "))return"dim";return"";}
+function addLine(el,text,cls){const d=document.createElement("div");if(cls)d.className=cls;d.textContent=text;
+  const stick=el.scrollTop+el.clientHeight>=el.scrollHeight-30;el.appendChild(d);if(stick)el.scrollTop=el.scrollHeight;}
+/* ---------- appearance */
+function applyTheme(){let t=store.get("theme","auto");if(t==="auto")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
+  document.documentElement.dataset.theme=t;$$("#thm button").forEach(b=>b.classList.toggle("on",b.dataset.t===store.get("theme","auto")));}
+function applySize(){const s=store.get("fs","1");document.documentElement.style.setProperty("--fs",s);$$("#fsz button").forEach(b=>b.classList.toggle("on",b.dataset.s===s));}
+$$("#thm button").forEach(b=>b.onclick=()=>{store.set("theme",b.dataset.t);applyTheme();});
+$$("#fsz button").forEach(b=>b.onclick=()=>{store.set("fs",b.dataset.s);applySize();});
+matchMedia("(prefers-color-scheme: light)").addEventListener("change",applyTheme);
+(function grip(){const g=$("#grip");let drag=false;
+  g.addEventListener("mousedown",e=>{drag=true;e.preventDefault();});
+  addEventListener("mouseup",()=>{if(drag){drag=false;store.set("sw",getComputedStyle(document.body).getPropertyValue("--sw").trim());}});
+  addEventListener("mousemove",e=>{if(drag)document.body.style.setProperty("--sw",Math.max(230,Math.min(480,e.clientX))+"px");});
+  const sw=store.get("sw","");if(sw)document.body.style.setProperty("--sw",sw);})();
+/* ---------- navigation */
+function stepState(id){const c=S.config;
+  const rok=c.remote_host&&c.remote_user&&c.remote_dest, eok=c.external_volume;
+  if(id==="folder")return c.source?"done":"";
+  if(id==="targets"){if((c.remote_enabled&&!rok)||(c.external_enabled&&!eok))return"bad";return((c.remote_enabled&&rok)||(c.external_enabled&&eok))?"done":"";}
+  if(id==="options")return"done";
+  if(id==="schedule")return c.schedule!=="Off"?"done":"";
+  if(id==="run")return ranOk?"done":"";return"";}
+function renderNav(){
+  const row=(r,i,numbered)=>`<button data-go="${r[0]}" class="${r[0]===page?"on ":""}${numbered?stepState(r[0]):""}"><span class="c">${numbered?(stepState(r[0])==="done"?"✓":stepState(r[0])==="bad"?"!":i+1):r[1][0]}</span><span class="ti">${r[1]}${r[0]==="problems"&&S.problems.length?`<span class="badge">${S.problems.length}</span>`:""}</span><span class="su">${r[2]}</span></button>`;
+  $("#steps").innerHTML=STEPS.map((r,i)=>row(r,i,true)).join("");
+  $("#tools").innerHTML=TOOLS.map((r,i)=>row(r,i,false)).join("");
+  $$("#side .nav button").forEach(b=>b.onclick=()=>go(b.dataset.go));
+}
+function go(p){page=p;store.set("page",p);$$(".page").forEach(e=>e.classList.toggle("on",e.id==="p-"+p));renderNav();$("#main").scrollTop=0;}
+/* ---------- page builders */
+const modeSel=(id,val)=>`<select id="${id}">${S.modes.map(m=>`<option${m===val?" selected":""}>${m}</option>`).join("")}</select>`;
+const chk=(id,on,text,help)=>`<label class="chk"><input type="checkbox" id="${id}"${on?" checked":""}>${text}</label>${help?`<div class="help chkhelp">${help}</div>`:""}`;
+const fld=(label,inner,help)=>`<label class="f">${label}</label>${inner}${help?`<div class="help">${help}</div>`:""}`;
+function about(id){const a=ABOUT[id];return `<div class="card about"><div class="hd"><h2>About this step</h2><button class="flat" data-hide="${id}">Hide</button></div><div id="ab-${id}"><p>${a[0]}</p><div class="flow">${a[1].join("  →  ")}</div><p><b>What it does.</b> ${a[2]}</p><p><b>What to check.</b> ${a[3]}</p></div></div>`;}
+function nav(id){const i=STEPS.findIndex(s=>s[0]===id);
+  return `<div class="nextrow"><span>${i>0?`<button class="b" data-go="${STEPS[i-1][0]}">← Previous</button>`:""}</span><span>${i<STEPS.length-1?`<button class="b p" data-go="${STEPS[i+1][0]}">Next: ${STEPS[i+1][1]} →</button>`:""}</span></div>`;}
+function buildPages(){
+  const c=S.config;
+  const vols=S.volumes.map(v=>`<option${v===c.external_volume?" selected":""}>${esc(v)}</option>`).join("");
+  const hosts=S.hosts.concat(c.known_hosts||[]).map(x=>`<option value="${esc(x)}">`).join("");
+  const users=(c.known_users||[]).map(x=>`<option value="${esc(x)}">`).join("");
+  $("#p-folder").innerHTML=`<h1>1 · Folder</h1><p class="sub">Choose the folder you want to back up.</p>${about("folder")}
+   <div class="card"><h2>Settings</h2>${fld("Folder to back up",`<div class="row"><input type="text" id="source" value="${esc(c.source)}" placeholder="/path/to/folder"><button class="b" id="pick">Choose…</button></div>`,"Everything inside it, including sub-folders, is copied. The original is never changed.")}</div>${nav("folder")}`;
+  $("#p-targets").innerHTML=`<h1>2 · Targets</h1><p class="sub">Where should the copy go? Tick one or both.</p>${about("targets")}
+   <div class="card"><h2>Other computer</h2>${chk("remote_enabled",c.remote_enabled,"Back up to another computer","Uses SSH (Remote Login on a Mac, openssh-server on Linux).")}
+   ${fld("Mode",modeSel("remote_mode",c.remote_mode),"One-way: a backup, this computer is the master. Two-way: both sides stay equal; deletions are never propagated.")}
+   ${fld("Computer",`<div class="row"><input type="text" id="remote_host" list="hl" value="${esc(c.remote_host)}" placeholder="name.local"><button class="b" id="scan">Scan</button></div><datalist id="hl">${hosts}</datalist>`,"Pick it from the scan or type its name (for example Jays-MacBook.local).")}
+   ${fld("Username",`<input type="text" id="remote_user" list="ul" value="${esc(c.remote_user)}"><datalist id="ul">${users}</datalist>`,"The account name on that computer.")}
+   ${fld("Folder on that computer (full path)",`<div class="row"><input type="text" id="remote_dest" value="${esc(c.remote_dest)}" placeholder="/Users/name/Backups/Projects"><button class="b" id="rbrowse">Browse…</button></div>`,"Where the copy is stored over there. Press Browse… to look through that computer (after the secure login is set up).")}
+   <div class="row" style="margin-top:8px"><button class="b" id="key">Set up secure login…</button><button class="b" id="test">Test connection</button><span style="flex:1"></span></div>
+   <div id="connnote" style="margin-top:8px;font-weight:600"></div><div class="help" id="sumremote"></div></div>
+   <div class="card"><h2>External drive</h2>${chk("external_enabled",c.external_enabled,"Back up to an external drive","A USB or Thunderbolt disk that is plugged in.")}
+   ${fld("Mode",modeSel("external_mode",c.external_mode),"Same meaning as above.")}
+   ${fld("Drive",`<div class="row"><select id="external_volume"><option value="">— choose —</option>${vols}</select><button class="b" id="vref" title="Look for drives again">↻</button><button class="b" id="vbrowse">Browse…</button></div>`,"Plug the drive in, then press ↻, or press Browse… to pick it.")}
+   ${fld("Folder on drive",`<div class="row"><input type="text" id="external_subfolder" value="${esc(c.external_subfolder)}"><button class="b" id="dbrowse">Browse…</button></div>`,"A folder name on the drive. It is created if it is missing.")}
+   <div class="help" id="sumext"></div></div>${nav("targets")}`;
+  $("#p-options").innerHTML=`<h1>3 · Options</h1><p class="sub">Safety rules and the copy engine. The defaults are safe.</p>${about("options")}
+   <div class="card"><h2>Backup</h2>${chk("mirror_deletions",c.mirror_deletions,"Mirror deletions (one-way targets only)","Files deleted here are also deleted from the backups. Off by default; run a Preview first.")}
+   ${chk("exfat",c.exfat,"External drive is exFAT/FAT32","Skips file permissions and owners that these drive types cannot store.")}
+   ${fld("Copy engine",`<select id="engine">${["auto","rsync","python"].map(e=>`<option${e===c.engine?" selected":""}>${e}</option>`).join("")}</select>`,`Now using: ${esc(S.engine)} · ${esc(S.platform)}. “auto” picks rsync when it is installed.`)}</div>${nav("options")}`;
+  $("#p-schedule").innerHTML=`<h1>4 · Schedule</h1><p class="sub">Run the saved backup automatically.</p>${about("schedule")}
+   <div class="card"><h2>Settings</h2>${fld("Frequency",`<select id="schedule">${S.schedules.map(s=>`<option${s===c.schedule?" selected":""}>${s}</option>`).join("")}</select>`,"The saved settings run even when this page is closed. Choose Off and apply to remove it.")}
+   <button class="b p" id="apply" style="margin-top:6px">Apply schedule</button></div>${nav("schedule")}`;
+  $("#p-run").innerHTML=`<h1>5 · Back up</h1><p class="sub">Preview first, then run. Watch the log below.</p><img id="banner" alt="">${about("run")}
+   <div class="card"><h2>Your settings</h2><div id="sumall"></div><div class="row" style="margin-top:10px"><button class="b p" id="run">Back up now</button><button class="b" id="dry">Preview (dry run)</button><button class="b" id="stop" disabled>Stop</button><span style="flex:1"></span></div>
+   <div class="help">Ctrl+Enter run · Ctrl+Shift+Enter preview</div></div>
+   <div class="card"><h2>Log</h2><div class="term" id="log"></div><button class="b" id="clr" style="margin-top:8px">Clear log</button></div>${nav("run")}`;
+  bindAll();
+}
+function summary(){const c=S.config;
+  const remote=c.remote_user&&c.remote_host?`${c.remote_user}@${c.remote_host}`:"not set up", ext=c.external_volume?c.external_volume.replace("/Volumes/",""):"no drive chosen";
+  const el=$("#sumall");if(el)el.innerHTML=`<b>Folder:</b> ${esc(c.source||"not chosen yet (step 1)")}<br><b>Other computer:</b> ${esc(c.remote_enabled?remote+" · "+c.remote_mode:"off")}<br><b>External drive:</b> ${esc(c.external_enabled?ext+" · "+c.external_mode:"off")}<br><b>Schedule:</b> ${esc(c.schedule)}`;
+  const a=$("#sumremote");if(a)a.textContent="Status: "+(c.remote_enabled?remote:"off");
+  const b=$("#sumext");if(b)b.textContent="Status: "+(c.external_enabled?ext:"off");
+  renderNav();}
+/* ---------- binding + saving */
+function bindAll(){
+  const bind=(id,key,kind)=>{const el=$("#"+id);if(!el)return;el.addEventListener(kind==="check"?"change":"input",()=>{S.config[key]=kind==="check"?el.checked:el.value;saveSoon();});};
+  for(const k of ["source","remote_user","remote_host","remote_dest","external_subfolder"]) bind(k,k,"text");
+  for(const k of ["remote_enabled","external_enabled","exfat","mirror_deletions"]) bind(k,k,"check");
+  for(const k of ["remote_mode","external_mode","external_volume","engine","schedule"]) bind(k,k,"sel");
+  const on=(id,fn)=>{const e=$("#"+id);if(e)e.onclick=fn;};
+  on("pick",()=>pickFolder());on("rbrowse",()=>browseRemote());on("vbrowse",()=>folderPicker("Choose the external drive",localLs,S.config.external_volume||"/Volumes",p=>{S.config.external_volume=p;flush();rebuild();}));on("dbrowse",()=>browseDrive());on("run",()=>doRun(false));on("dry",()=>doRun(true));on("stop",()=>api("/api/stop",{}));
+  on("scan",()=>api("/api/scan",{}));on("test",async()=>{await flush();connStart("Testing the connection…");api("/api/test",{});});on("key",setupKey);
+  on("apply",async()=>{await flush();api("/api/schedule",{schedule:S.config.schedule});});
+  on("clr",()=>{$("#log").innerHTML="";});on("vref",async()=>{const s=await api("/api/state");S.volumes=s.volumes;rebuild();});
+  $$("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+  $$("[data-hide]").forEach(b=>b.onclick=()=>{const body=$("#ab-"+b.dataset.hide);const h=body.style.display==="none";body.style.display=h?"":"none";b.textContent=h?"Hide":"Show";});
+  syncBusy();
+}
+function rebuild(){const keep=document.activeElement&&document.activeElement.id,logHtml=$("#log")&&$("#log").innerHTML;buildPages();if(logHtml)$("#log").innerHTML=logHtml;summary();go(page);if(keep&&$("#"+keep))$("#"+keep).focus();}
+function saveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(flush,350);summary();}
+async function flush(){clearTimeout(saveTimer);saveTimer=null;
+  const r=await api("/api/config",S.config);S.problems=r.problems;S.confirm_delete=r.confirm_delete;renderProblems();}
+/* ---------- actions */
+async function doRun(dry){
+  await flush();
+  if(S.problems.length){go("problems");return;}
+  let r=await api("/api/run",{dry});
+  if(r.needs_confirm){
+    modal("Delete files on the target?","<p>“Mirror deletions” is on. Files that no longer exist in the source will be <b>deleted from the backup</b>. Run a preview first if you are unsure.</p>",
+      [["Cancel","b"],["Back up and delete","b p",async()=>{r=await api("/api/run",{dry,confirm:true});if(r.started)go("run");}]]);return;}
+  if(r.started)go("run");
+}
+let connWait=false;
+function connShow(t,c){const e=$("#connnote");if(e){e.textContent=t;e.style.color=`var(--${c})`;}}
+function connStart(t){connWait=true;connShow(t,"dim");}
+function connLine(l){if(!connWait)return;
+  if(l.startsWith("ERROR")){connWait=false;connShow("✕ "+l.split(":").slice(1).join(":").trim()+" (details: step 5 Back up → Log)","err");}
+  else if(l.includes("Connection test")){connWait=false;connShow(l.startsWith("OK")?"✓ "+l.split(":").slice(1).join(":").trim():"✕ "+l,l.startsWith("OK")?"ok":"err");}}
+function setupKey(){
+  modal("Set up secure login",`<p>Enter the password of <b>${esc(S.config.remote_user||"the user")}</b> on <b>${esc(S.config.remote_host||"the other computer")}</b>. It is used once to install a key and is not stored.</p>
+  <input type="password" id="pw" autocomplete="off" autofocus>`,[["Cancel","b"],["Set up","b p",async()=>{const pw=$("#pw").value;await flush();connStart("Setting up the secure login…");api("/api/setup_key",{password:pw});}]]);
+  setTimeout(()=>$("#pw")&&$("#pw").focus(),50);
+}
+/* generic folder picker. fetcher(path) -> {path,parent,dirs,sep}; onPick(path) */
+async function folderPicker(title,fetcher,path,onPick){
+  let r;try{r=await fetcher(path);}catch(e){modal(title,`<p class="err">${esc(e.message)}</p>`,[["Close","b"]]);return;}
+  let b=`<div class="path">${esc(r.path)}</div>`;
+  if(r.parent)b+=`<div class="dir" data-p="${esc(r.parent)}">⬆ ..</div>`;
+  b+=r.dirs.map(d=>`<div class="dir" data-p="${esc(r.path.replace(/[\\/]$/,"")+r.sep+d)}">📁 ${esc(d)}</div>`).join("")||`<div class="help">No sub-folders.</div>`;
+  modal(title,b,[["Cancel","b"],["Use this folder","b p",()=>onPick(r.path)]]);
+  $$("#mbody .dir").forEach(el=>el.onclick=()=>folderPicker(title,fetcher,el.dataset.p,onPick));
+}
+const localLs=p=>api("/api/ls?path="+encodeURIComponent(p||""));
+function pickFolder(){folderPicker("Choose the folder to back up",localLs,S.config.source||S.home,p=>{S.config.source=p;flush();const e=$("#source");if(e)e.value=p;summary();});}
+async function browseRemote(){await flush();
+  folderPicker("Choose the folder on the other computer",p=>api("/api/rls",{path:p}),S.config.remote_dest||"",p=>{S.config.remote_dest=p;flush();const e=$("#remote_dest");if(e)e.value=p;summary();});}
+function browseDrive(){const vol=S.config.external_volume;if(!vol){$("#smsg").textContent="Choose a plugged-in drive first.";return;}
+  const sub=S.config.external_subfolder;
+  folderPicker("Choose the folder on the drive",localLs,sub?vol.replace(/\/$/,"")+"/"+sub:vol,p=>{
+    const base=vol.replace(/[\\/]$/,"");let rel=p.startsWith(base)?p.slice(base.length).replace(/^[\\/]+/,""):null;
+    if(rel===null){$("#smsg").textContent="Choose a folder on the selected drive.";return;}
+    S.config.external_subfolder=rel;flush();const e=$("#external_subfolder");if(e)e.value=rel;summary();});}
+function modal(title,body,buttons){
+  $("#mtitle").textContent=title;$("#mbody").innerHTML=body;const f=$("#mfoot");f.innerHTML="";
+  for(const [label,cls,fn] of buttons){const b=document.createElement("button");b.className="b "+(cls.includes("p")?"p":"");b.textContent=label;
+    b.onclick=()=>{$("#modal").classList.remove("on");if(fn)fn();};f.appendChild(b);}
+  $("#modal").classList.add("on");
+}
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")$("#modal").classList.remove("on");});
+function renderProblems(){const p=$("#problems");p.innerHTML=S.problems.length?S.problems.map(x=>`<div class="err">✕ ${esc(x)}</div>`).join(""):`<div class="ok">✓ No problems found.</div>`;renderNav();}
+function syncBusy(){const busy=S.busy;for(const id of["run","dry","siderun"]){const e=$("#"+id);if(e)e.disabled=busy;}const st=$("#stop");if(st)st.disabled=!busy;
+  $("#sbusy").textContent=busy?"⟳ Running…":"Ready";}
+$("#siderun").onclick=()=>doRun(false);
+/* ---------- Ask Claude */
+$("#asend").onclick=async()=>{const p=$("#aprompt").value.trim();if(!p)return;const r=await api("/api/assist",{action:"run",prompt:p});if(r.started)$("#aprompt").value="";};
+$("#aundo").onclick=()=>api("/api/assist",{action:"undo"});
+function assistEvent([kind,text]){const cls={error:"err",tool:"dim",info:"head",done:"ok",user:"warn"}[kind]||"";
+  addLine($("#alog"),(kind==="user"?"You: ":kind==="tool"?"  · ":"")+text,cls);
+  if(kind==="done"||kind==="error")$("#asend").disabled=false;}
+/* ---------- events */
+function apply(ev){const d=ev.data;
+  if(ev.kind==="log"){addLine($("#log"),d,logClass(d));connLine(d);}
+  else if(ev.kind==="status")$("#smsg").textContent=d;
+  else if(ev.kind==="busy"){S.busy=d;syncBusy();}
+  else if(ev.kind==="done"){S.busy=false;ranOk=!!d;syncBusy();renderNav();$("#smsg").textContent=d?"Finished":"Finished with problems";}
+  else if(ev.kind==="problems"){S.problems=d;renderProblems();}
+  else if(ev.kind==="hosts"){S.hosts=d;$("#smsg").textContent=d.length+" computer(s) found";rebuild();}
+  else if(ev.kind==="assist")assistEvent(d);
+  else if(ev.kind==="assist_busy")$("#asend").disabled=d;}
+async function poll(){try{const r=await api("/api/events?since="+last);for(const e of r.events)apply(e);last=r.last;}
+  catch(e){$("#smsg").textContent="Connection lost — is ursoSYNC still running?";}
+  setTimeout(poll,700);}
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();doRun(e.shiftKey);}});
+/* ---------- start */
+(async()=>{S=await api("/api/state");S.home=S.home||"";last=S.last;
+  applyTheme();applySize();$("#guide").textContent=GUIDE;
+  buildPages();renderProblems();summary();
+  const p=store.get("page","folder");go([...STEPS,...TOOLS].some(r=>r[0]===p)?p:"folder");
+  if(!S.assist.ready)addLine($("#alog"),S.assist.message,"dim");
+  poll();})().catch(e=>{document.body.innerHTML="<p style='padding:2em'>Could not load: "+esc(e.message)+"</p>";});
+</script>
+</body>
+</html>
