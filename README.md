@@ -79,8 +79,8 @@ Get the file for your system from the **Releases** page:
 | Linux (Debian, Ubuntu, Mint) | `ursoSYNC-<version>-linux-amd64.deb` |
 | Linux (any distribution) | `ursoSYNC-<version>-linux-x86_64.tar.gz`, then run `./ursoSYNC/install.sh` |
 
-They are built automatically by GitHub (see [docs/RELEASING.md](docs/RELEASING.md)) and are not code-signed yet:
-on a Mac right-click the app → Open the first time; on Windows click *More info → Run anyway*.
+They are built automatically by GitHub (see [docs/RELEASING.md](docs/RELEASING.md)). The Mac installers are signed with an Apple Developer ID and notarized by Apple, so they open normally.
+The Windows installer is not code-signed yet: click *More info → Run anyway* if SmartScreen appears.
 See [docs/MANUAL.md](docs/MANUAL.md) for the full guide.
 
 ### From source

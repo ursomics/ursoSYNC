@@ -1,3 +1,4 @@
+import sys
 import time
 
 import pytest
@@ -83,6 +84,7 @@ def test_terminal_clear_help_and_exit_code(ctl):
     assert "[exit 3]" in lines(ctl, "term")
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="uses a shell-script stand-in that Windows cannot run")
 def test_terminal_interrupt(ctl):
     ctl.terminal_run("sleep 30")
     time.sleep(0.5)

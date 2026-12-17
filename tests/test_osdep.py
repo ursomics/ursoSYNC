@@ -70,7 +70,9 @@ def test_windows_batch_has_crlf_and_log():
 
 def test_macapp_is_skipped_off_mac_and_inside_the_app(monkeypatch):
     from ursosync import macapp
-    assert macapp.open_in_app() is False          # this test machine is not a Mac (or runs the launcher check below)
+    monkeypatch.setenv("URSOSYNC_NO_APP", "1")      # never build the launcher app while testing
+    assert macapp.open_in_app() is False
+    monkeypatch.delenv("URSOSYNC_NO_APP")
     monkeypatch.setattr(macapp.sys, "platform", "darwin")
     monkeypatch.setenv("URSOSYNC_IN_APP", "1")
     assert macapp.open_in_app() is False          # already inside the app: do not open it again

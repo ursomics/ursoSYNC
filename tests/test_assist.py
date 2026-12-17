@@ -79,6 +79,7 @@ def test_empty_request(env):
     assert assist.run("   ", emit) is False and events[0][0] == "error"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="uses a shell-script stand-in that Windows cannot run")
 def test_run_edits_then_undo(env):
     palette = env / "ursosync" / "palette.py"
     before = palette.read_text()
@@ -96,6 +97,7 @@ def test_run_edits_then_undo(env):
     assert assist.undo_last() == (False, "Nothing to undo.")
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="uses a shell-script stand-in that Windows cannot run")
 def test_broken_code_is_reported(env):
     events, emit = collect()
     assert assist.run("please break it", emit) is False
@@ -104,6 +106,7 @@ def test_broken_code_is_reported(env):
     assert ok and assist.compile_errors() == []
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="uses a shell-script stand-in that Windows cannot run")
 def test_stop_flag(env):
     import threading
     stop = threading.Event()

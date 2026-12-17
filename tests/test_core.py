@@ -1,3 +1,4 @@
+import sys
 import shutil
 
 import pytest
@@ -132,6 +133,7 @@ def test_dry_run_copies_nothing(tmp_path):
     assert not (tmp_path / "Volumes" / "Drive" / "Backup Folder").exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="uses a shell-script stand-in that Windows cannot run")
 def test_list_remote_dirs_through_fake_ssh(tmp_path, monkeypatch):
     fake = tmp_path / "fakessh"
     fake.write_text('#!/bin/sh\nshift\nexec sh -c "$1"\n')
