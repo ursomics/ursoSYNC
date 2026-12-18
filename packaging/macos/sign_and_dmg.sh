@@ -33,10 +33,18 @@ else
   codesign --force --deep --sign - "$APP"
 fi
 
-rm -rf dmg "$DMG"; mkdir dmg
-cp -R "$APP" dmg/
-ln -s /Applications dmg/Applications
-hdiutil create -volname "ursoSYNC ${VERSION}" -srcfolder dmg -ov -format UDZO "$DMG" >/dev/null
+rm -rf dmg "$DMG"
+# Installer window: logo, app icon, an arrow and the Applications folder on one page (packaging/macos/dmg_settings.py).
+HERE="packaging/macos"
+if python -m pip install -q "dmgbuild>=1.6" && python -m dmgbuild -s "$HERE/dmg_settings.py" -D app="$APP" -D here="$HERE" "ursoSYNC ${VERSION}" "$DMG"; then
+  echo "Styled installer window made with dmgbuild"
+else
+  echo "dmgbuild failed: making a plain dmg instead"
+  rm -rf dmg "$DMG"; mkdir dmg
+  cp -R "$APP" dmg/
+  ln -s /Applications dmg/Applications
+  hdiutil create -volname "ursoSYNC ${VERSION}" -srcfolder dmg -ov -format UDZO "$DMG" >/dev/null
+fi
 [ -n "$IDENTITY" ] && csign --sign "$IDENTITY" "$DMG"
 
 if [ -n "$IDENTITY" ] && [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ] && [ -n "${APPLE_APP_PASSWORD:-}" ]; then
