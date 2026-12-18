@@ -74,8 +74,6 @@ Download the file for your computer from the **Releases** page: <https://github.
 
 **Windows:** the installer is not signed yet. If a blue "Windows protected your PC" box appears, click **More info**, then **Run anyway**.
 
-**Check your download (optional).** The release page also has `SHA256SUMS.txt`. It lets you check that a file was not damaged during download.
-
 **Run from source (for developers and tinkerers).** You need Python 3.10 or newer. In the downloaded source folder run:
 
 ```bash

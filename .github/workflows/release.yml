@@ -127,7 +127,7 @@ jobs:
         with:
           path: files
           merge-multiple: true
-      - run: cd files && sha256sum * > SHA256SUMS.txt && ls -la
+      - run: ls -la files
       - uses: softprops/action-gh-release@v2
         with:
           files: files/*
