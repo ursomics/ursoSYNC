@@ -63,7 +63,7 @@ Download the file for your computer from the **Releases** page: <https://github.
 |---|---|---|
 | **Mac with Apple chip** (M1, M2, M3, M4 or newer) | `ursoSYNC-<version>-macOS-AppleSilicon.dmg` | Open the file, drag **ursoSYNC** onto **Applications**. |
 | **Mac with Intel chip** (older Macs) | `ursoSYNC-<version>-macOS-Intel.dmg` | Same as above. |
-| **Windows 10 or 11** | `ursoSYNC-Setup-<version>.exe` | Double-click it and follow the installer. A portable `.zip` is also available: unzip it and run `ursoSYNC.exe`. |
+| **Windows 10 or 11** | `ursoSYNC-<version>-windows-setup.exe` | Double-click it and follow the installer. A portable `.zip` is also available: unzip it and run `ursoSYNC.exe`. |
 | **Linux (Ubuntu, Debian, Mint)** | `ursoSYNC-<version>-linux-amd64.deb` | Double-click it, or run `sudo apt install ./ursoSYNC-<version>-linux-amd64.deb`. |
 | **Linux (any distribution)** | `ursoSYNC-<version>-linux-x86_64.AppImage` | Right-click the file → Properties → Permissions → **Allow executing**, then double-click it. Or run `chmod +x ursoSYNC-*.AppImage` and then `./ursoSYNC-*.AppImage`. |
 | **Linux (any distribution)** | `ursoSYNC-<version>-linux-x86_64.tar.gz` | Unpack it and run `./ursoSYNC/install.sh`. |

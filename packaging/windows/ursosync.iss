@@ -1,4 +1,4 @@
-; Inno Setup script: builds ursoSYNC-Setup-<version>.exe from the PyInstaller folder dist\ursoSYNC
+; Inno Setup script: builds ursoSYNC-<version>-windows-setup.exe from the PyInstaller folder dist\ursoSYNC
 ; Run:  iscc /DAppVersion=0.4.0 packaging\windows\ursosync.iss   (the release workflow does this)
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -14,7 +14,7 @@ DefaultGroupName=ursoSYNC
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\ursoSYNC.exe
 OutputDir=..\..\dist-installers
-OutputBaseFilename=ursoSYNC-Setup-{#AppVersion}
+OutputBaseFilename=ursoSYNC-{#AppVersion}-windows-setup
 Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=lowest
