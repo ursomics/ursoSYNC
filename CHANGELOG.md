@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 - Back up several folders at once, each with its **own list of targets**: any number of other computers and
   external drives (**+ Other computer**, **+ External drive**, ✕ to remove). Each target has its own rule,
   **Backup** (one-way, deleted files stay in the backup), **Mirror** (one-way, an exact copy) or **Two-way**, its

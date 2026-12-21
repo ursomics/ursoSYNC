@@ -1,5 +1,5 @@
 # dmgbuild settings for the ursoSYNC installer window (used by sign_and_dmg.sh).
-#   dmgbuild -s packaging/macos/dmg_settings.py -D app=dist/ursoSYNC.app -D here=packaging/macos "ursoSYNC 0.4.0" ursoSYNC.dmg
+#   dmgbuild -s packaging/macos/dmg_settings.py -D app=dist/ursoSYNC.app -D here=packaging/macos "ursoSYNC 0.5.0" ursoSYNC.dmg
 # One window: the logo and name on top, then the app icon (left), an arrow, and the Applications folder (right).
 # The picture is dmg-background.png (dmg-background@2x.png on Retina screens); the brand mark in it is brand artwork
 # and is NOT under the MIT license.

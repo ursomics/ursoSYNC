@@ -135,7 +135,7 @@ def test_dropped_folders_are_added_with_their_own_rule(win, qapp, tmp_path):
     md.setUrls([QUrl.fromLocalFile(str(p)) for p in (a, b, tmp_path / "note.txt")])
     win.dropEvent(QDropEvent(QPointF(5, 5), Qt.CopyAction, md, Qt.LeftButton, Qt.NoModifier))
     pump(qapp, 0.3)
-    assert [f["path"] for f in win.cfg.folders] == [str(a), str(b)]   # the file was skipped
+    assert [os.path.normpath(f["path"]) for f in win.cfg.folders] == [str(a), str(b)]   # the file was skipped
     assert "note.txt" in win.sb_msg.text()
     win._add_target(1, core.REMOTE)
     win._add_target(1, core.DRIVE)
@@ -144,7 +144,7 @@ def test_dropped_folders_are_added_with_their_own_rule(win, qapp, tmp_path):
     win._remove_folder(0)
     win._commit()
     f = core.Config.load().folders[0]
-    assert f["path"] == str(b) and [(t["kind"], t["rule"]) for t in f["targets"]] == [("remote", "Two-way"),
+    assert os.path.normpath(f["path"]) == str(b) and [(t["kind"], t["rule"]) for t in f["targets"]] == [("remote", "Two-way"),
                                                                                       ("drive", "Mirror")]
 
 

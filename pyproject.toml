@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ursosync"
-version = "0.4.0"
+version = "0.5.0"
 description = "Back up and sync folders between computers and drives (macOS, Linux, Windows), with a desktop window (PySide6) and a web page version."
 readme = "README.md"
 license = { text = "MIT" }

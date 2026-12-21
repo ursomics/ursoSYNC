@@ -192,7 +192,7 @@ def test_add_folder_suggests_targets_like_the_folder_before(tmp_path):
     cfg.folders[0]["targets"].append({"kind": "remote", "user": "me", "host": "m.local", "to": "/Users/me/Copies/Data"})
     assert cfg.add_folder("/b/y/Pics/", core.MIRROR, suggest=True)
     assert not cfg.add_folder("/a/x/Data", suggest=True)
-    assert [core.target_where(t) for t in cfg.folders[1]["targets"]] == ["/Volumes/D/B/Pics", "me@m.local:/Users/me/Copies/Pics"]
+    assert [core.target_where(t).replace("\\", "/") for t in cfg.folders[1]["targets"]] == ["/Volumes/D/B/Pics", "me@m.local:/Users/me/Copies/Pics"]
     assert {t["rule"] for t in cfg.folders[1]["targets"]} == {"Mirror"}
     assert cfg.source == "/a/x/Data"
 
@@ -240,7 +240,7 @@ def test_one_folder_can_go_to_two_computers_and_a_drive(tmp_path):
     assert [(j.remote_host, j.remote_mode) for j in jobs[:2]] == [("one.local", core.TWO_WAY), ("two.local", core.ONE_WAY)]
     assert jobs[0].remote_enabled and not jobs[0].external_enabled
     assert jobs[2].external_enabled and not jobs[2].remote_enabled and jobs[2].mirror_deletions
-    assert core.external_dest(jobs[2]).endswith("Vol/B/a/")
+    assert core.external_dest(jobs[2]).replace("\\", "/").endswith("Vol/B/a/")
     cfg.folders[0]["targets"][1]["host"] = "one.local"   # now twice to the same place
     assert any("same folder on me@one.local twice" in p for p in core.validate(cfg))
 

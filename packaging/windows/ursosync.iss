@@ -1,5 +1,5 @@
 ; Inno Setup script: builds ursoSYNC-<version>-windows-setup.exe from the PyInstaller folder dist\ursoSYNC
-; Run:  iscc /DAppVersion=0.4.0 packaging\windows\ursosync.iss   (the release workflow does this)
+; Run:  iscc /DAppVersion=0.5.0 packaging\windows\ursosync.iss   (the release workflow does this)
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
