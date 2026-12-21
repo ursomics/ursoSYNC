@@ -117,8 +117,8 @@ def test_run_dry_with_external_target(ctl, tmp_path):
 
 
 def test_delete_confirmation_logic(ctl):
-    ctl.cfg.mirror_deletions = True
-    ctl.cfg.remote_enabled, ctl.cfg.remote_mode = True, core.TWO_WAY
+    ctl.cfg.set_folders([{"path": "/x/a", "targets": [{"kind": "remote", "rule": "Two-way"}]},
+                         {"path": "/x/b", "targets": [{"kind": "drive", "rule": "Backup"}]}])
     assert not ctl.needs_delete_confirmation()
-    ctl.cfg.external_enabled, ctl.cfg.external_mode = True, core.ONE_WAY
-    assert ctl.needs_delete_confirmation()
+    ctl.cfg.folders[1]["targets"].append({"kind": "drive", "rule": "Mirror", "volume": "/V", "to": "b"})
+    assert ctl.needs_delete_confirmation()       # folder b now mirrors to a drive

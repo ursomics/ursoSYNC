@@ -17,6 +17,7 @@ import secrets
 import socket
 import sys
 import threading
+import time
 import webbrowser
 from dataclasses import asdict, fields
 from http import HTTPStatus
@@ -78,6 +79,7 @@ class App:
             "volumes": core.list_volumes(),
             "schedules": core.SCHEDULES,
             "modes": core.MODES,
+            "folder_modes": core.FOLDER_MODES,
             "engine": core.engine_name(c.cfg),
             "platform": osdep.system(),
             "home": str(Path.home()),
@@ -96,7 +98,47 @@ class App:
                 setattr(cfg, key, bool(value))
             elif isinstance(old, str):
                 setattr(cfg, key, str(value).strip() if key != "external_subfolder" else str(value))
+        if isinstance(data.get("folders"), list):
+            cfg.set_folders(data["folders"])
+        elif "source" in data or "mirror_deletions" in data:  # an older page: one folder, one mirror switch
+            cfg.folders = []
         return self.ctl.commit()
+
+
+_SKIP_DIRS = {"Library", "Applications", "node_modules", "__pycache__", "Pictures Library.photoslibrary"}
+
+
+def find_folders(name: str, roots: Optional[List[Path]] = None, max_depth: int = 4, limit: int = 12,
+                 budget: float = 2.5) -> List[str]:
+    """Folders called ``name`` under the home folder (a few levels deep, hidden folders skipped).
+
+    A browser never tells the page where a dropped folder lives, only its name, so the page asks here.
+    """
+    name = (name or "").strip()
+    if not name or "/" in name or "\\" in name or name in (".", ".."):
+        return []
+    deadline = time.monotonic() + budget
+    found: List[str] = []
+    queue = [(Path(r), 0) for r in (roots or [Path.home()])]
+    while queue and len(found) < limit and time.monotonic() < deadline:
+        folder, depth = queue.pop(0)
+        try:
+            entries = sorted(os.scandir(folder), key=lambda e: e.name.lower())
+        except OSError:
+            continue
+        for e in entries:
+            if e.name.startswith(".") or e.name in _SKIP_DIRS:
+                continue
+            try:
+                if not e.is_dir(follow_symlinks=False):
+                    continue
+            except OSError:
+                continue
+            if e.name == name:
+                found.append(e.path)
+            if depth + 1 < max_depth:
+                queue.append((Path(e.path), depth + 1))
+    return found
 
 
 def list_dir(path: str) -> dict:
@@ -240,6 +282,28 @@ def make_handler(app: App, allowed_hosts: Optional[set]):
                 if ctl.needs_delete_confirmation() and not data.get("dry") and not data.get("confirm"):
                     return self._json({"started": False, "needs_confirm": True})
                 return self._json({"started": ctl.run(bool(data.get("dry")))})
+            if path == "/api/add_folders":  # folders chosen in the picker or dropped on the page
+                paths = [str(x) for x in data.get("paths", []) if isinstance(x, str)][:200]
+                added, skipped = [], []
+                for p in paths:
+                    (added if os.path.isdir(p) and ctl.cfg.add_folder(p) else skipped).append(p)
+                problems = ctl.commit()
+                return self._json({"added": added, "skipped": skipped,
+                                   "config": asdict(ctl.cfg), "problems": problems,
+                                   "confirm_delete": ctl.needs_delete_confirmation()})
+            if path == "/api/add_target":   # + Other computer / + External drive on a folder
+                folders = ctl.cfg.folder_list()
+                i, kind = data.get("index"), str(data.get("kind", ""))
+                if isinstance(i, int) and 0 <= i < len(folders) and kind in (core.REMOTE, core.DRIVE):
+                    same = [x for f in [folders[i]] + folders for x in f["targets"] if x["kind"] == kind]
+                    folders[i]["targets"].append(core.suggest_target(ctl.cfg, kind, folders[i]["path"],
+                                                                     like=same[-1] if same else None))
+                    ctl.cfg.set_folders(folders)
+                problems = ctl.commit()
+                return self._json({"config": asdict(ctl.cfg), "problems": problems,
+                                   "confirm_delete": ctl.needs_delete_confirmation()})
+            if path == "/api/find_folder":
+                return self._json({"matches": find_folders(str(data.get("name", "")))})
             if path == "/api/stop":
                 ctl.stop()
                 return self._json({"ok": True})
@@ -248,14 +312,15 @@ def make_handler(app: App, allowed_hosts: Optional[set]):
                 return self._json({"ok": True})
             if path == "/api/rls":
                 try:
-                    return self._json(ctl.remote_dirs(str(data.get("path", ""))))
+                    return self._json(ctl.remote_dirs(str(data.get("path", "")), str(data.get("user", "")),
+                                                    str(data.get("host", ""))))
                 except RuntimeError as exc:
                     return self._fail(HTTPStatus.BAD_REQUEST, str(exc))
             if path == "/api/test":
-                ctl.test_connection()
+                ctl.test_connection(str(data.get("user", "")), str(data.get("host", "")))
                 return self._json({"ok": True})
             if path == "/api/setup_key":
-                ctl.setup_key(str(data.get("password", "")))
+                ctl.setup_key(str(data.get("password", "")), str(data.get("user", "")), str(data.get("host", "")))
                 return self._json({"ok": True})
             if path == "/api/schedule":
                 if data.get("schedule") in core.SCHEDULES:

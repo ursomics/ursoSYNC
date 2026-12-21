@@ -34,7 +34,7 @@ def log_tag(line: str) -> str:
         return "ok"
     if s.startswith("===") or s.startswith("---"):
         return "head"
-    if s.startswith("deleting") or s.startswith("Stopped") or "CONFLICT" in s:
+    if s.startswith("deleting") or s.startswith("Stopped") or s.startswith("WARNING") or "CONFLICT" in s:
         return "warn"
     if s.startswith("$ "):
         return "dim"

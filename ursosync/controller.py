@@ -180,18 +180,16 @@ class Controller:
         self.stop_event.set()
 
     def needs_delete_confirmation(self) -> bool:
-        c = self.cfg
-        one_way = (c.remote_enabled and c.remote_mode == core.ONE_WAY) or \
-                  (c.external_enabled and c.external_mode == core.ONE_WAY)
-        return bool(c.mirror_deletions and one_way)
+        """True when a run could delete files from a backup: a folder with a target set to Mirror."""
+        return any(t["rule"] == core.MIRROR for f in self.cfg.folder_list() for t in f["targets"])
 
     # ---- other computer
     def scan(self) -> None:
         self.post("status", "Scanning the network for computers…")
         threading.Thread(target=lambda: self.post("hosts", core.discover_macs()), daemon=True).start()
 
-    def setup_key(self, password: str) -> None:
-        c = core.Config(**asdict(self.cfg))
+    def setup_key(self, password: str, user: str = "", host: str = "") -> None:
+        c = core.remote_job(self.cfg, user, host)
         self.post("status", "Setting up secure login…")
 
         def work() -> None:
@@ -204,12 +202,12 @@ class Controller:
 
         threading.Thread(target=work, daemon=True).start()
 
-    def remote_dirs(self, path: str) -> dict:
+    def remote_dirs(self, path: str, user: str = "", host: str = "") -> dict:
         """Folders on the other computer (blocking; call from a worker thread). Raises RuntimeError."""
-        return core.list_remote_dirs(core.Config(**asdict(self.cfg)), path)
+        return core.list_remote_dirs(core.remote_job(self.cfg, user, host), path)
 
-    def test_connection(self) -> None:
-        c = core.Config(**asdict(self.cfg))
+    def test_connection(self, user: str = "", host: str = "") -> None:
+        c = core.remote_job(self.cfg, user, host)
         self.post("status", "Testing connection…")
 
         def work() -> None:

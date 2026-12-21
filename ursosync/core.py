@@ -69,9 +69,26 @@ ONE_WAY, TWO_WAY = MODES
 SCHEDULES = osdep.SCHEDULES
 ENGINES = ["auto", "rsync", "python"]
 
+# Each folder in the list has its own targets (other computers, external drives), each with a rule:
+#   Backup  - one-way: copy new and changed files; files deleted here stay in the backup (safe default).
+#   Mirror  - one-way: the backup becomes an exact copy; files deleted here are deleted from the backup too.
+#   Two-way - both sides stay equal: changes go both ways; deletions are never propagated.
+FOLDER_MODES = ["Backup", "Mirror", "Two-way"]
+BACKUP, MIRROR, SYNC = FOLDER_MODES
+TARGETS = ("remote", "external")
+REMOTE, DRIVE = "remote", "drive"   # the kinds of target in a folder's "targets" list
+
 
 @dataclass
 class Config:
+    # The folders to back up: [{"path": ..., "targets": [target, ...]}], each target either
+    #   {"kind": "remote", "rule": ..., "user": ..., "host": ..., "to": full path on that computer} or
+    #   {"kind": "drive", "rule": ..., "volume": ..., "to": folder on that drive}
+    # with rule = "Backup" | "Mirror" | "Two-way" (FOLDER_MODES). A folder can have any number of targets.
+    # The remote_* / external_* fields below are the last computer and drive used (to fill in a new target),
+    # the settings of one copy job (see job_config()) and the settings of older versions (read once).
+    folders: List[dict] = field(default_factory=list)
+    # single-folder settings from before version 0.5; read once and turned into ``folders``
     source: str = ""
     # other computer
     remote_enabled: bool = False
@@ -104,7 +121,69 @@ class Config:
         except (OSError, ValueError):
             return cls()
         allowed = {f.name for f in fields(cls)}
-        return cls(**{k: v for k, v in data.items() if k in allowed})
+        cfg = cls(**{k: v for k, v in data.items() if k in allowed})
+        if not cfg.folders and cfg.source:  # settings from 0.4: one folder, copied straight into the target
+            cfg.folders = cfg.folder_list()
+        cfg.set_folders(cfg.folders)
+        return cfg
+
+    def _legacy_rule(self, target: str) -> str:
+        """The rule the 0.4 settings meant: the target's One-way/Two-way plus the Mirror deletions switch."""
+        if (self.remote_mode if target == "remote" else self.external_mode) == TWO_WAY:
+            return SYNC
+        return MIRROR if self.mirror_deletions else BACKUP
+
+    def folder_list(self) -> List[dict]:
+        """The folders to back up, cleaned up. Falls back to the old single ``source`` setting."""
+        if not self.folders and self.source:
+            return [self._upgrade({"path": self.source, "into": "", "remote": self._legacy_rule("remote"),
+                                   "external": self._legacy_rule("external")})]
+        return [clean_folder(f) for f in self.folders if isinstance(f, dict)]
+
+    def set_folders(self, folders: Iterable[dict]) -> None:
+        """Replace the folder list; ``source`` follows the first folder so older readers still work."""
+        self.folders = [self._upgrade(f) for f in folders if isinstance(f, dict) and str(f.get("path", "")).strip()]
+        self.source = self.folders[0]["path"] if self.folders else ""
+
+    def _upgrade(self, f: dict) -> dict:
+        """A folder entry of an older version (one rule per target, shared targets) becomes a list of targets."""
+        if "targets" in f:
+            return clean_folder(f)
+        base = _rule(f.get("mode"))
+        into = str(f.get("into") or "").strip().strip("/\\")
+        targets = []
+        if self.remote_enabled:
+            to = str(f.get("remote_to") or "").strip() or (
+                str(PurePosixPath(self.remote_dest) / into) if into and self.remote_dest else self.remote_dest)
+            targets.append({"kind": REMOTE, "rule": _rule(f.get("remote"), base), "user": self.remote_user,
+                            "host": self.remote_host, "to": to})
+        if self.external_enabled:
+            to = str(f.get("external_to") or "").strip() or "/".join(
+                x for x in (self.external_subfolder.strip("/"), into) if x)
+            targets.append({"kind": DRIVE, "rule": _rule(f.get("external"), base),
+                            "volume": self.external_volume, "to": to})
+        return clean_folder({"path": f.get("path"), "targets": targets})
+
+    def add_folder(self, path: str, mode: str = BACKUP, targets: Optional[List[dict]] = None,
+                   suggest: bool = False) -> bool:
+        """Add a folder, with no target: the user adds them (+ Other computer / + External drive). With
+        ``suggest`` it gets the same kinds of target as the folder before it (same computer / drive, a sub-folder
+        with its own name next to that folder's copy). False if already listed."""
+        path = (path or "").strip()
+        if len(path) > 1:
+            path = path.rstrip("/\\") or path
+        folders = self.folder_list()
+        if not path or any(_same_path(f["path"], path) for f in folders):
+            return False
+        if targets is None and not suggest:
+            targets = []
+        if targets is None:   # like the folder before it; the first folder gets the computer / drive last used
+            kinds = [(t["kind"], t) for t in folders[-1]["targets"]] if folders else \
+                [(k, None) for k, on in ((REMOTE, self.remote_enabled), (DRIVE, self.external_enabled)) if on]
+            targets = [suggest_target(self, kind, path, like=t, rule=mode) for kind, t in kinds]
+        folders.append({"path": path, "targets": targets})
+        self.set_folders(folders)
+        return True
 
     def save(self, path: Optional[Path] = None) -> None:
         path = path or config_path()
@@ -112,11 +191,124 @@ class Config:
         path.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
 
     def remember(self) -> None:
-        """Add the current user/host to the dropdown history."""
-        for value, bucket in ((self.remote_user, self.known_users), (self.remote_host, self.known_hosts)):
+        """Add the users/hosts in use to the dropdown history, and keep the last computer and drive used."""
+        targets = [t for f in self.folder_list() for t in f["targets"]]
+        for t in targets:
+            if t["kind"] == REMOTE and t["host"]:
+                self.remote_user, self.remote_host = t["user"] or self.remote_user, t["host"]
+            elif t["kind"] == DRIVE and t["volume"]:
+                self.external_volume = t["volume"]
+        for value, bucket in [(self.remote_user, self.known_users), (self.remote_host, self.known_hosts)] + \
+                [(t["user"], self.known_users) for t in targets if t["kind"] == REMOTE] + \
+                [(t["host"], self.known_hosts) for t in targets if t["kind"] == REMOTE]:
             if value and value not in bucket:
                 bucket.insert(0, value)
             del bucket[10:]
+
+
+def _rule(value: object, fallback: str = BACKUP) -> str:
+    text = str(value or "").strip().lower()
+    for m in FOLDER_MODES:
+        if text in (m.lower(), m.lower().replace("-", "")):
+            return m
+    return fallback
+
+
+def clean_target(t: dict) -> dict:
+    """kind, rule and where: user/host/to for another computer, volume/to for a drive."""
+    kind = DRIVE if str(t.get("kind") or "").strip().lower() in (DRIVE, "external") else REMOTE
+    to = str(t.get("to") or "").strip()
+    if kind == REMOTE:
+        return {"kind": REMOTE, "rule": _rule(t.get("rule")), "user": str(t.get("user") or "").strip(),
+                "host": str(t.get("host") or "").strip(), "to": (to.rstrip("/") or to)}
+    return {"kind": DRIVE, "rule": _rule(t.get("rule")), "volume": str(t.get("volume") or "").strip(),
+            "to": to.strip("/\\").strip()}
+
+
+def clean_folder(f: dict) -> dict:
+    """path and its list of targets."""
+    targets = f.get("targets") if isinstance(f.get("targets"), list) else []
+    return {"path": str(f.get("path") or "").strip(),
+            "targets": [clean_target(t) for t in targets if isinstance(t, dict)]}
+
+
+def target_name(t: dict) -> str:
+    """Short name of a target: 'Ursus@Macbook.local' or the drive's name."""
+    if t["kind"] == REMOTE:
+        return f"{t['user']}@{t['host']}" if t["user"] and t["host"] else (t["host"] or "other computer")
+    return os.path.basename(t["volume"].rstrip("/\\")) or t["volume"] or "external drive"
+
+
+def target_where(t: dict) -> str:
+    """Where a target's copy goes, in full: 'user@host:/path' or '/Volumes/Drive/folder'."""
+    if t["kind"] == REMOTE:
+        return f"{target_name(t)}:{t['to']}"
+    return os.path.join(t["volume"], t["to"]) if t["volume"] else t["to"]
+
+
+def suggest_target(cfg: "Config", kind: str, path: str, like: Optional[dict] = None, rule: str = BACKUP) -> dict:
+    """A new target for the folder at ``path``: the computer / drive of ``like`` (else the last one used) and a
+    sub-folder with the folder's own name next to ``like``'s copy (else in the last target folder used)."""
+    t = _suggest_target(cfg, kind, path, like, rule)
+    used = {(x["kind"], x.get("host", "").lower(), x.get("volume", ""), x["to"].lower())
+            for f in cfg.folder_list() for x in f["targets"]}
+    base, n = t["to"], 2
+    while (t["kind"], t.get("host", "").lower(), t.get("volume", ""), t["to"].lower()) in used:   # "Data 2", ...
+        t["to"], n = f"{base} {n}", n + 1
+    return t
+
+
+def _suggest_target(cfg: "Config", kind: str, path: str, like: Optional[dict], rule: str) -> dict:
+    name = os.path.basename((path or "").rstrip("/\\")) or "Folder"
+    like = clean_target(like) if like else None
+    if kind == REMOTE:
+        user = (like or {}).get("user") or cfg.remote_user or local_username()
+        host = (like or {}).get("host") or cfg.remote_host
+        base = str(PurePosixPath(like["to"]).parent) if like and like["to"] else \
+            (cfg.remote_dest or f"/Users/{user}/Backups")
+        return clean_target({"kind": REMOTE, "rule": rule, "user": user, "host": host,
+                             "to": str(PurePosixPath(base) / name)})
+    volume = (like or {}).get("volume") or cfg.external_volume
+    prev = (like or {}).get("to") or ""
+    base = str(PurePosixPath(prev).parent) if prev else (cfg.external_subfolder.strip("/") or "ursoSYNC Backup")
+    return clean_target({"kind": DRIVE, "rule": rule, "volume": volume,
+                         "to": "/".join(x for x in (base if base != "." else "", name) if x)})
+
+
+def folder_rules_text(cfg: "Config", f: dict) -> str:
+    """e.g. 'Ursus@mac.local: Two-way · Jay_5T_Ex: Mirror'."""
+    return " · ".join(f"{target_name(t)}: {t['rule']}" for t in f["targets"]) or "no target yet"
+
+
+def _same_path(a: str, b: str) -> bool:
+    try:
+        return os.path.realpath(a) == os.path.realpath(b)
+    except (OSError, ValueError):
+        return a == b
+
+
+def job_config(cfg: "Config", folder: dict, target: dict) -> "Config":
+    """A one-folder, one-target copy of ``cfg``: the source is that folder, the only target is ``target``, and
+    the mode / mirror deletions follow the target's rule."""
+    f, t = clean_folder(folder), clean_target(target)
+    job = Config(**{k: (list(v) if isinstance(v, list) else v) for k, v in asdict(cfg).items()})
+    job.folders = []
+    job.source = f["path"]
+    job.mirror_deletions = t["rule"] == MIRROR
+    job.remote_mode = job.external_mode = TWO_WAY if t["rule"] == SYNC else ONE_WAY
+    job.remote_enabled, job.external_enabled = t["kind"] == REMOTE, t["kind"] == DRIVE
+    if t["kind"] == REMOTE:
+        job.remote_user, job.remote_host, job.remote_dest = t["user"], normalize_host(t["host"]), t["to"]
+    else:
+        job.external_volume, job.external_subfolder = t["volume"], t["to"]
+    return job
+
+
+def remote_job(cfg: "Config", user: str = "", host: str = "") -> "Config":
+    """A copy of ``cfg`` that talks to ``user@host`` (default: the last computer used)."""
+    job = Config(**{k: (list(v) if isinstance(v, list) else v) for k, v in asdict(cfg).items()})
+    job.remote_user, job.remote_host = user or cfg.remote_user, normalize_host(host or cfg.remote_host)
+    return job
 
 
 # --------------------------------------------------------------------------- names
@@ -251,6 +443,10 @@ def _depth(p: str, posix: bool = False) -> int:
     return len(path.parts) - (1 if path.anchor else 0)
 
 
+def _folder_name(f: dict) -> str:
+    return os.path.basename(f["path"].rstrip("/\\")) or f["path"]
+
+
 def external_dest(cfg: Config) -> str:
     return _ensure_slash(os.path.join(cfg.external_volume, cfg.external_subfolder.strip("/")))
 
@@ -258,35 +454,66 @@ def external_dest(cfg: Config) -> str:
 def validate(cfg: Config) -> List[str]:
     """Return human-readable problems; an empty list means OK."""
     problems: List[str] = []
-    if not cfg.source:
-        problems.append("Choose the folder to back up.")
-    elif not os.path.isdir(cfg.source):
-        problems.append(f"The source folder does not exist: {cfg.source}")
-    elif _depth(cfg.source) < 2:
-        problems.append("Pick a specific folder, not your whole disk or home folder root.")
-
-    if not (cfg.remote_enabled or cfg.external_enabled):
-        problems.append("Turn on at least one backup target.")
-
-    if cfg.remote_enabled:
-        if not cfg.remote_user:
-            problems.append("Enter the username on the other computer.")
-        if not cfg.remote_host:
-            problems.append("Choose or enter the other computer.")
-        if not cfg.remote_dest:
-            problems.append("Enter the folder on the other computer.")
-        elif not cfg.remote_dest.startswith("/"):
-            problems.append("The folder on the other computer must be a full path starting with /.")
-        elif _depth(cfg.remote_dest, posix=True) < 2:
-            problems.append("The folder on the other computer is too shallow (for safety).")
-
-    if cfg.external_enabled:
-        if not cfg.external_volume:
-            problems.append("Choose the external drive.")
-        elif not cfg.external_subfolder.strip("/"):
-            problems.append("Enter a folder name on the external drive.")
-        elif cfg.source and os.path.realpath(external_dest(cfg)) == os.path.realpath(cfg.source):
-            problems.append("The backup folder cannot be the same as the source folder.")
+    folders = cfg.folder_list()
+    if not folders:
+        problems.append("Choose at least one folder to back up.")
+    seen_paths: List[str] = []
+    names = [_folder_name(f) for f in folders]
+    names = [n if names.count(n) == 1 else "/".join(Path(f["path"].rstrip("/\\")).parts[-2:])   # Documents/Projects
+             for n, f in zip(names, folders)]
+    places = []   # (where: computer or drive, its folder, folder name, label)
+    for f, name in zip(folders, names):
+        src = f["path"]
+        if not os.path.isdir(src):
+            problems.append(f"The source folder does not exist: {src}")
+        elif _depth(src) < 2:
+            problems.append("Pick a specific folder, not your whole disk or home folder root.")
+        if any(_same_path(src, p) for p in seen_paths):
+            problems.append(f"This folder is in the list twice: {src}")
+        seen_paths.append(src)
+        if not f["targets"]:
+            problems.append(f"'{name}' has no target yet: add another computer or an external drive to it.")
+        for t in f["targets"]:
+            if t["kind"] == REMOTE:
+                if not t["host"]:
+                    problems.append(f"Choose the other computer for '{name}'.")
+                if not t["user"]:
+                    problems.append(f"Enter the username on the other computer for '{name}'.")
+                if not t["to"]:
+                    problems.append(f"Enter the folder on the other computer for '{name}'.")
+                elif not t["to"].startswith("/"):
+                    problems.append(f"The folder on the other computer for '{name}' must be a full path starting with /.")
+                elif _depth(t["to"], posix=True) < 2:
+                    problems.append(f"The folder on the other computer for '{name}' is too shallow (for safety).")
+                key = "r:" + f"{t['user']}@{t['host']}".lower()
+            else:
+                if not t["volume"]:
+                    problems.append(f"Choose the external drive for '{name}'.")
+                if not t["to"]:
+                    problems.append(f"Enter a folder on the drive for '{name}'.")
+                elif ".." in PurePosixPath(t["to"].replace("\\", "/")).parts:
+                    problems.append(f"The folder on the drive for '{name}' must stay on the drive (no ..).")
+                elif t["volume"] and os.path.isdir(src) and \
+                        os.path.realpath(os.path.join(t["volume"], t["to"])) == os.path.realpath(src):
+                    problems.append("The backup folder cannot be the same as the source folder.")
+                key = "d:" + t["volume"]
+            if t["to"]:
+                places.append((key, PurePosixPath("/" + t["to"].replace("\\", "/").strip("/").lower()), name,
+                               "on " + target_name(t)))
+    # two copies must never share a folder, or sit one inside the other: they would mix
+    for a in range(len(places)):
+        for b in range(a + 1, len(places)):
+            (ka, da, na, label), (kb, db, nb, _l) = places[a], places[b]
+            if ka != kb:
+                continue
+            if da == db:
+                problems.append(f"'{na}' and '{nb}' go to the same folder {label}. "
+                                "Give each its own folder." if na != nb else
+                                f"'{na}' goes to the same folder {label} twice.")
+            elif da in db.parents or db in da.parents:
+                outer, inner = (na, nb) if da in db.parents else (nb, na)
+                problems.append(f"'{inner}' would be copied inside the copy of '{outer}' {label}. "
+                                "Give each folder its own target folder, side by side.")
     return problems
 
 
@@ -376,47 +603,65 @@ def _one_way(cfg: Config, target: str, log: LogFn, dry_run: bool, stop: Optional
 
 def run_backup(cfg: Config, log: LogFn, dry_run: bool = False,
                stop: Optional[threading.Event] = None) -> bool:
-    """Run all enabled targets. Returns True if everything succeeded."""
+    """Back up every folder in the list to all enabled targets. Returns True if everything succeeded."""
     problems = validate(cfg)
     if problems:
         for p in problems:
             log("ERROR: " + p)
         return False
 
+    folders = cfg.folder_list()
     mode = "PREVIEW (nothing is copied)" if dry_run else "BACKUP"
-    log(f"=== {mode} started {datetime.now():%Y-%m-%d %H:%M:%S} : {cfg.source} ===")
+    where = folders[0]["path"] if len(folders) == 1 else f"{len(folders)} folders"
+    log(f"=== {mode} started {datetime.now():%Y-%m-%d %H:%M:%S} : {where} ===")
     ok = True
 
-    if cfg.remote_enabled:
-        log(f"--- Other computer: {cfg.remote_user}@{cfg.remote_host} ---")
-        if not key_path().exists():
-            log("ERROR: secure login is not set up yet. Click 'Set up secure login'.")
-            ok = False
-        else:
-            test_ok, msg = test_connection(cfg)
-            if not test_ok:
-                log("ERROR: cannot reach the other computer: " + msg)
-                ok = False
-            else:
+    ready: dict = {}   # computer / drive -> reachable? (checked once per run)
+    for i, folder in enumerate(folders, 1):
+        if stop and stop.is_set():
+            break
+        if len(folders) > 1:
+            log(f"=== Folder {i} of {len(folders)}: {folder['path']} ===")
+        for t in folder["targets"]:
+            if stop and stop.is_set():
+                break
+            job = job_config(cfg, folder, t)
+            if t["kind"] == REMOTE:
+                key = "r:" + target_name(t)
+                if key not in ready:
+                    if not key_path().exists():
+                        log("ERROR: secure login is not set up yet. Click 'Set up secure login'.")
+                        ready[key] = False
+                    else:
+                        test_ok, msg = test_connection(job)
+                        if not test_ok:
+                            log(f"ERROR: cannot reach {target_name(t)}: " + msg)
+                        ready[key] = test_ok
+                log(f"--- Other computer ({t['rule']}): {target_where(t)} ---")
+                if not ready[key]:
+                    log("Skipped: that computer cannot be reached.")
+                    ok = False
+                    continue
                 if not dry_run:
-                    _remote_mkdir(cfg)
-                if cfg.remote_mode == TWO_WAY:
-                    ok &= sync_two_way(cfg, "remote", log, dry_run, stop)
-                else:
-                    ok &= _one_way(cfg, "remote", log, dry_run, stop)
-
-    if cfg.external_enabled and not (stop and stop.is_set()):
-        log(f"--- External drive: {cfg.external_volume} ---")
-        if not os.path.ismount(cfg.external_volume) and not os.path.isdir(cfg.external_volume):
-            log("ERROR: external drive is not connected. Skipped.")
-            ok = False
-        else:
-            if not dry_run:
-                os.makedirs(external_dest(cfg), exist_ok=True)
-            if cfg.external_mode == TWO_WAY:
-                ok &= sync_two_way(cfg, "external", log, dry_run, stop)
+                    _remote_mkdir(job)
+                kind = "remote"
             else:
-                ok &= _one_way(cfg, "external", log, dry_run, stop)
+                key = "d:" + t["volume"]
+                if key not in ready:
+                    ready[key] = os.path.ismount(t["volume"]) or os.path.isdir(t["volume"])
+                    if not ready[key]:
+                        log(f"ERROR: external drive {target_name(t)} is not connected. Skipped.")
+                log(f"--- External drive ({t['rule']}): {external_dest(job)} ---")
+                if not ready[key]:
+                    ok = False
+                    continue
+                if not dry_run:
+                    os.makedirs(external_dest(job), exist_ok=True)
+                kind = "external"
+            if t["rule"] == SYNC:
+                ok &= sync_two_way(job, kind, log, dry_run, stop)
+            else:
+                ok &= _one_way(job, kind, log, dry_run, stop)
 
     log("=== " + ("finished OK" if ok else "finished WITH PROBLEMS") + " ===")
     return ok
@@ -481,10 +726,18 @@ def _excluded(rel: str) -> bool:
     return any(part in _EXCLUDED for part in rel.split("/"))
 
 
-def list_local(root: str) -> dict:
+def list_local(root: str, unreadable: Optional[List[str]] = None) -> dict:
+    """path -> (size, mtime) for every file under ``root``. Folders that cannot be read are added to
+    ``unreadable`` (relative paths) instead of stopping the listing."""
     out: dict = {}
     root = root.rstrip("/") or "/"
-    for dirpath, dirnames, filenames in os.walk(root):
+
+    def onerror(exc: OSError) -> None:
+        if unreadable is not None and isinstance(exc, PermissionError) and getattr(exc, "filename", None):
+            rel = os.path.relpath(exc.filename, root).replace(os.sep, "/")
+            unreadable.append("" if rel == "." else rel)
+
+    for dirpath, dirnames, filenames in os.walk(root, onerror=onerror):
         dirnames[:] = [d for d in dirnames if d not in _EXCLUDED]
         for name in filenames:
             full = os.path.join(dirpath, name)
@@ -518,14 +771,42 @@ def parse_remote_listing(text: str) -> dict:
     return out
 
 
-def list_remote(cfg: Config, path: str) -> dict:
+_DENIED = re.compile(r"^(?:find|stat): [‘'`]?(?:\./)?(.*?)[’'`]?: (?:Permission denied|Operation not permitted)\s*$")
+
+
+def parse_denied(stderr: str) -> Tuple[List[str], List[str]]:
+    """Split ``find`` error output into (unreadable relative paths, other error lines)."""
+    denied, other = [], []
+    for line in stderr.splitlines():
+        if not line.strip():
+            continue
+        m = _DENIED.match(line.strip())
+        if m:
+            denied.append(m.group(1).rstrip("/"))
+        else:
+            other.append(line.strip())
+    return denied, other
+
+
+def list_remote(cfg: Config, path: str, unreadable: Optional[List[str]] = None) -> dict:
+    """Like list_local, on the other computer. Folders it may not read ("Permission denied") are added to
+    ``unreadable`` and skipped; any other error raises RuntimeError."""
     r = subprocess.run(
         ssh_command() + [remote_target(cfg), _REMOTE_LIST.format(d=shlex.quote(path))],
         capture_output=True, text=True, errors="replace", timeout=600,
     )
     if r.returncode != 0:
-        raise RuntimeError((r.stderr or "could not list the folder on the other computer").strip())
+        denied, other = parse_denied(r.stderr or "")
+        if other or not denied:
+            raise RuntimeError((r.stderr or "could not list the folder on the other computer").strip())
+        if unreadable is not None:
+            unreadable.extend(denied)
     return parse_remote_listing(r.stdout)
+
+
+def _under(rel: str, folders: Iterable[str]) -> bool:
+    return any(not d or rel == d or rel.startswith(d + "/") for d in folders)
+
 
 
 def _state_file(key: str) -> Path:
@@ -580,6 +861,21 @@ def _copy_files(cfg: Config, target: str, direction: str, files: List[str], log:
             pass
 
 
+def list_both(cfg: Config, target: str) -> Tuple[dict, dict, List[Tuple[str, str]]]:
+    """List this computer's folder and the other side. Folders that either side may not read are left out
+    of both lists, so two-way sync neither copies into nor out of them. Returns (a, b, [(side, path)])."""
+    ua: List[str] = []
+    ub: List[str] = []
+    a = list_local(cfg.source, ua)
+    b = list_remote(cfg, cfg.remote_dest, ub) if target == "remote" else list_local(external_dest(cfg), ub)
+    skip = ua + ub
+    if skip:
+        a = {p: v for p, v in a.items() if not _under(p, skip)}
+        b = {p: v for p, v in b.items() if not _under(p, skip)}
+    other = "the other computer" if target == "remote" else "the drive"
+    return a, b, [("this computer", d) for d in ua] + [(other, d) for d in ub]
+
+
 def sync_two_way(cfg: Config, target: str, log: LogFn, dry_run: bool = False,
                  stop: Optional[threading.Event] = None) -> bool:
     """Two-way sync between cfg.source and the remote/external folder. See notes above."""
@@ -592,11 +888,15 @@ def sync_two_way(cfg: Config, target: str, log: LogFn, dry_run: bool = False,
     if cfg.mirror_deletions:
         log("Note: 'Mirror deletions' is ignored for two-way targets.")
     try:
-        a = list_local(cfg.source)
-        b = list_remote(cfg, cfg.remote_dest) if target == "remote" else list_local(external_dest(cfg))
+        a, b, skipped = list_both(cfg, target)
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
         log(f"ERROR: could not list folders: {exc}")
         return False
+    for side, rel in skipped[:50]:
+        log(f"WARNING: no permission to read {rel or 'the folder'} on {side}; skipped (nothing there is "
+            "copied or changed until it can be read)")
+    if len(skipped) > 50:
+        log(f"WARNING: ... and {len(skipped) - 50} more folders that cannot be read")
     plan = plan_two_way(a, b, load_state(key))
     log(f"This computer: {len(a)} files, other side: {len(b)} files. "
         f"To other side: {len(plan.a_to_b)}, from other side: {len(plan.b_to_a)}, "
@@ -623,8 +923,7 @@ def sync_two_way(cfg: Config, target: str, log: LogFn, dry_run: bool = False,
         log(f"Older versions were kept as '*{stamp}' files and will be shared on the next sync.")
 
     try:  # record what is now identical on both sides
-        a2 = list_local(cfg.source)
-        b2 = list_remote(cfg, cfg.remote_dest) if target == "remote" else list_local(external_dest(cfg))
+        a2, b2, _ = list_both(cfg, target)
         save_state(key, {p: a2[p] for p in a2 if p in b2 and same_meta(a2[p], b2[p])})
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
         log(f"WARNING: could not save sync state: {exc}")
@@ -646,8 +945,13 @@ _INSTALL_SCRIPT = (
     "umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys; "
     "chmod 700 ~/.ssh; chmod 600 ~/.ssh/authorized_keys; "
     'k=$(cat); grep -qxF "$k" ~/.ssh/authorized_keys || printf \'%s\\n\' "$k" >> ~/.ssh/authorized_keys; '
+    # sshd ignores keys when the home folder is writable by others (StrictModes): say so instead of failing quietly
+    'case "$(ls -ld ~ | cut -c6,9)" in *w*) echo ursosync-home-writable;; esac; '
     "echo ursosync-installed"
 )
+
+HOME_WRITABLE_HINT = ("the key is installed, but the other computer ignores it because your home folder there can be "
+                      "changed by other users. On that computer, open Terminal and run:  chmod 755 ~   then test again.")
 
 
 def ensure_key(log: LogFn = lambda s: None) -> Path:
@@ -700,6 +1004,8 @@ def install_key(user: str, host: str, password: str, log: LogFn = lambda s: None
             os.unlink(helper)
         except OSError:
             pass
+    if "ursosync-home-writable" in r.stdout:
+        return False, "Secure login: " + HOME_WRITABLE_HINT
     if "ursosync-installed" in r.stdout:
         return True, "Secure login set up."
     err = (r.stderr or r.stdout).strip().splitlines()

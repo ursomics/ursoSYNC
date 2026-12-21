@@ -14,7 +14,7 @@ macOS (Apple Silicon and Intel) · Windows · Linux · desktop window and web pa
 **Back up and sync folders between computers and drives.** Works on **macOS, Linux and Windows**: copy a folder
 to **another computer** over your network and/or to an **external drive**, from a
 step-by-step **desktop window** (PySide6/Qt) or the same app as a **web page** in your browser: five numbered steps
-(Folder, Targets, Options, Schedule, Back up), each with a short "About this step" card and help under every option.
+(Folders & targets, Options, Schedule, Back up), each with a short "About this step" card and help under every option.
 Light, Auto and Dark themes and three text sizes. No Terminal commands needed.
 
 ursoSYNC is a friendly front end for `rsync` (built into macOS, available on Linux). Where rsync isn't
@@ -32,7 +32,7 @@ the destination, only copies what changed, and can run on a schedule.
   **Problems** (what is wrong with the current settings), **Ask Claude** and a **Guide**. The live, colored **Log**
   is on the Back up step.
 - **Command palette** (Cmd/Ctrl+Shift+P) and keyboard shortcuts for everything.
-- **One-way backup or two-way sync, per target** (other computer, external drive).
+- **One-way backup or two-way sync, per folder and per target**; a folder can go to several computers and drives.
 - **Pick from dropdowns or type**: computers found on your network (Bonjour on Mac, Avahi on Linux),
   usernames, external drives. Type a Mac's name as System Settings shows it (`Jay's MacBook Pro 14`) and it
   becomes `Jays-MacBook-Pro-14.local`; IP addresses and other host names work too.
@@ -45,7 +45,11 @@ the destination, only copies what changed, and can run on a schedule.
   file tools are allowed (no shell commands), the result is checked, and **Undo last change** / **Restart app**
   buttons finish the job. Uses the Claude Code you already have installed and signed in.
 - **Your own logo and banner** (Options step). PNG or GIF work out of the box; install Pillow (`pip install pillow`) for JPG/WebP.
-- **Safety checks**: refuses shallow destinations such as `/` or `/Users`, asks before "mirror deletions",
+- **Several folders at once**, each with its own list of targets (other computers, external drives) and a rule
+  per target: **Backup** (files you delete stay in the backup), **Mirror** (the backup becomes an exact copy) or
+  **Two-way** (both sides stay equal). For example, mirror a folder to the external drive and sync it two-way with
+  the other computer. Drag folders onto the window or the web page, or press **Add folder…**.
+- **Safety checks**: refuses shallow destinations such as `/` or `/Users`, asks before a Mirror folder deletes anything,
   and skips a target whose drive or computer is not available.
 
 ## Requirements
@@ -106,20 +110,23 @@ own computer. Do not expose it to the open internet. Options: `--port`, `--host`
 ## Quick start
 
 1. On the **receiving computer** (Mac or Linux): turn on its SSH server (see Requirements).
-2. Open ursoSYNC. In step **1 Folder**, choose the **folder to back up**.
-3. In step **2 Targets**: tick **Other computer**, click **Scan** (or type its name or IP address), enter its **username** (the short
-   account name, e.g. the folder name under `/Users/` on a Mac) and the **folder on that computer**, e.g.
+2. Open ursoSYNC. In step **1 Folders & targets**, drag the folders to back up onto the window (or press
+   **Add folder…**).
+3. Under a folder press **+ Other computer**, click **Scan** (or type its name or IP address), enter its **user**
+   (the short account name, e.g. the folder name under `/Users/` on a Mac) and the folder there (**to**), e.g.
    `/Users/name/Projects` or `/home/name/Projects`.
 4. Click **Set up secure login…** and enter that computer's account password once.
-5. For an external drive, choose it in the dropdown and name the folder on it.
-6. Choose **One-way** or **Two-way** for each target, then go to step **5 Back up**: **Preview (dry run)**,
-   read the Log, and **Back up now**.
-7. Optional: step **4 Schedule**.
+5. For an external drive press **+ External drive**, choose it and name the folder on it.
+6. Pick **Backup**, **Mirror** or **Two-way** for each target.
+7. Go to step **4 Back up**: **Preview (dry run)**, read the Log, and **Back up now**.
+8. Optional: step **3 Schedule**.
 
 ## One-way, two-way and deletions
 
-- **One-way** (backup): this computer is the master. With **Mirror deletions** on (Settings tab), files that exist
-  only in the backup folder are **deleted**, so use a dedicated folder and Preview first. Off by default.
+Each target of a folder in step 1 has its own rule:
+
+- **Backup** and **Mirror** are one-way: this computer is the master. **Backup** (the default) only adds and
+  updates files. **Mirror** also **deletes** files that exist only in that folder's backup, so Preview first.
 - **Two-way** (sync): new and edited files are copied in both directions, newest edit wins. **Deletions are never
   propagated**: a file deleted on one side comes back from the other. If both sides changed the same file, the
   newest version keeps the name and the older one is kept as `name.ext.conflict-YYYYMMDD-HHMMSS` on both sides.

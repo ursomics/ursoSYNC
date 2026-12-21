@@ -2,7 +2,7 @@
 
   sidebar                         | page (one at a time, scrolls)
     brand header                  |   title + short description
-    STEPS 1-5  (numbered list)    |   "About this step" card
+    STEPS 1-4  (numbered list)    |   "About this step" card
     "Back up now" button          |   Settings card(s) with help text under every option
     TOOLS (Terminal, Problems,    |   buttons + Previous / Next
            Ask Claude, Guide)     |
@@ -15,12 +15,14 @@ Install:  pip install PySide6
 
 from __future__ import annotations
 
+import os
 import sys
+from html import escape as html_escape
 from typing import Callable, Dict, List, Optional, Tuple
 
 from PySide6.QtCore import QObject, QPoint, QRect, QRectF, QSettings, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import (QAction, QColor, QFont, QIcon, QKeySequence, QPainter, QPen, QPixmap, QTextCharFormat,
-                           QTextCursor)
+from PySide6.QtGui import (QAction, QColor, QFont, QIcon, QKeySequence, QPainter, QPainterPath, QPen, QPixmap,
+                           QTextCharFormat, QTextCursor)
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame,
                                QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy,
@@ -52,9 +54,8 @@ LOG_KEYS = {"err": "err", "ok": "ok", "head": "head", "warn": "warn", "dim": "di
 FONT_SCALES = (("A", 0.9), ("A", 1.0), ("A", 1.2))
 
 STEPS = [
-    ("folder", "Folder", "Choose what to back up"),
-    ("targets", "Targets", "Other computer, external drive"),
-    ("options", "Options", "Deletions, drive type, look"),
+    ("folder", "Folders & targets", "What to back up, and where"),
+    ("options", "Options", "Drive type, look"),
     ("schedule", "Schedule", "Run it automatically"),
     ("run", "Back up", "Preview, run, watch the log"),
 ]
@@ -72,16 +73,17 @@ ursoSYNC guide
 1. On the receiving computer turn on its SSH server: Mac = System Settings > General >
    Sharing > Remote Login; Linux = install and start openssh-server. (Windows can be
    this computer, but not the receiving one.)
-2. Step 1 Folder: choose the folder to back up.
-3. Step 2 Targets: tick "Other computer", pick it (Scan, or type its name), enter its
-   username and folder, then click "Set up secure login..." once. For an external drive,
-   tick "External drive" and pick the drive.
-4. Pick the mode for each target:
-     One-way  - a backup; this computer is the master.
+2. Step 1 Folders & targets: drag the folders to back up onto the window (or Add folder...).
+3. Give each folder its targets: "+ Other computer" (pick it with Scan or type its name,
+   enter the username, click "Set up secure login..." once) and/or "+ External drive".
+   A folder can have several targets; "to" is the folder it is copied to there.
+4. For each target pick:
+     Backup   - one-way; this computer is the master; deleted files stay in the backup.
+     Mirror   - one-way; an exact copy; files deleted here are deleted in the backup.
      Two-way  - changes sync both ways; deletions are never propagated; if both sides
                 changed a file the older version is kept as name.ext.conflict-<time>.
-5. Step 5 Back up: run "Preview (dry run)", read the log, then "Back up now".
-6. Step 4 Schedule runs it automatically (hourly, every 6 hours, daily, at login).
+5. Step 4 Back up: run "Preview (dry run)", read the log, then "Back up now".
+6. Step 3 Schedule runs it automatically (hourly, every 6 hours, daily, at login).
 
 Tools
   TERMINAL     type shell commands (whoami, ls, ssh user@host true, rsync -avhn ...)
@@ -101,21 +103,26 @@ Drag the divider between the sidebar and the page to resize it. Your layout, tex
 Light/Dark choice are remembered between launches.
 """.replace("Cmd", MODL)
 
+RULE_HELP = ("Backup: one-way; files you delete here stay in the backup (the safe choice).\n"
+             "Mirror: one-way; the backup becomes an exact copy, so files deleted here are deleted there too.\n"
+             "Two-way: both sides stay equal; changes go both ways and deletions are never copied.")
+
 ABOUT = {
-    "folder": ("Pick the folder whose contents you want to keep safe.",
-               ("The folder", "Choose a folder", "Its copy"),
-               ("Everything inside the folder is copied, including sub-folders. Nothing is changed in the original.",
-                "Choose a folder you can recognize, for example Documents/Projects.")),
-    "targets": ("Say where the copy goes: another computer, an external drive, or both.",
-                ("Source folder", "Copy over SSH / to a drive", "Backup folder"),
-                ("One-way makes a backup (this computer is the master). Two-way keeps both sides equal and never "
-                 "deletes anything; if both sides changed a file the older one is kept as .conflict.",
-                 "Turn on Remote Login (SSH) on the other computer first, then set up the secure login once.")),
+
+    "folder": ("Pick the folders to keep safe (drag them onto the window or press Add folder), then give each one "
+               "its targets: another computer, an external drive, or several.",
+               ("Your folders", "Backup, Mirror or Two-way", "Computers / drives"),
+               ("Everything inside each folder is copied, including sub-folders. Each folder has its own list of "
+                "targets; press + Other computer or + External drive to add one, ✕ to remove it. For each target "
+                "pick Backup (keeps files you delete here), Mirror (an exact copy: deletes them from the backup "
+                "too) or Two-way (both sides stay equal), and the folder there (\"to\").",
+                "Turn on Remote Login (SSH) on the other computer and set up the secure login once. Use Mirror "
+                "only where the backup should follow your deletions, and run a Preview first.")),
     "options": ("Safety and look. Most people keep the defaults.",
                 ("Backup", "Rules", "Same backup"),
-                ("Mirror deletions makes a one-way backup an exact copy; it is OFF by default so nothing is lost "
-                 "by accident. The exFAT option skips file permissions that those drives cannot store.",
-                 "Run a Preview first when you turn mirror deletions on.")),
+                ("Backup, Mirror or Two-way is chosen for each folder in step 1 (Backup is the safe default). The exFAT "
+                 "option skips file permissions that those drives cannot store.",
+                 "Run a Preview first when a folder is set to Mirror.")),
     "schedule": ("Let your computer run the backup for you.",
                  ("Saved settings", "Timer", "Automatic backup"),
                  ("A background job runs the saved settings every hour, 6 hours, day, or at login, even when this "
@@ -287,13 +294,11 @@ class TermLine(QLineEdit):
 
 
 class NoWheel(QComboBox):
-    """A drop-down that ignores the mouse wheel unless it has focus (so scrolling a page never changes a setting)."""
+    """A drop-down that never changes on the mouse wheel, even when it has focus: the wheel scrolls the page instead
+    (as in ursoTYPE). Pick a value by clicking the box, or with the arrow keys."""
 
     def wheelEvent(self, e) -> None:  # noqa: N802
-        if self.hasFocus():
-            super().wheelEvent(e)
-        else:
-            e.ignore()
+        e.ignore()
 
 
 class GripHandle(QSplitterHandle):
@@ -370,6 +375,97 @@ class NavDelegate(QStyledItemDelegate):
         p.restore()
 
 
+class DropZone(QFrame):
+    """Tall dashed drop area with a drawn folder icon (as in ursoTYPE and ursoDATA); clicking it opens the folder
+    chooser. Folders dropped anywhere in the window are added too; this area lights up while dragging."""
+    TITLE = "Drag your folders here"
+    SUB = "or click to choose · drop anywhere in the window · add as many folders as you like"
+
+    def __init__(self, on_click: Callable[[], None], colors: Callable[[], Dict[str, str]]) -> None:
+        super().__init__()
+        self._on_click, self._colors = on_click, colors
+        self._on = self._hover = False
+        self.setObjectName("dropzone")
+        self.setMinimumHeight(170)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip("Drop one or more folders anywhere in the window, or click here to choose one.")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 16, 16, 16)
+        lay.setSpacing(6)
+        self.icon = QLabel()
+        self.icon.setAlignment(Qt.AlignCenter)
+        self.icon.setFixedHeight(76)
+        self.title = QLabel(self.TITLE)
+        self.title.setAlignment(Qt.AlignCenter)
+        self.sub = QLabel(self.SUB)
+        self.sub.setAlignment(Qt.AlignCenter)
+        self.sub.setWordWrap(True)
+        lay.addStretch(1)
+        for w in (self.icon, self.title, self.sub):
+            w.setAttribute(Qt.WA_TransparentForMouseEvents)
+            lay.addWidget(w)
+        lay.addStretch(1)
+        self.set_active(False)
+
+    def _pixmap(self, color: str) -> QPixmap:
+        dpr = self.devicePixelRatioF() or 1.0
+        pm = QPixmap(int(84 * dpr), int(70 * dpr))
+        pm.setDevicePixelRatio(dpr)
+        pm.fill(Qt.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.Antialiasing)
+        c = QColor(color)
+        fill = QColor(c)
+        fill.setAlpha(40)
+        p.setPen(QPen(c, 3, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setBrush(fill)
+        path = QPainterPath()
+        path.moveTo(6, 16)
+        for x, y in ((6, 62), (78, 62), (78, 22), (40, 22), (33, 12), (10, 12)):
+            path.lineTo(x, y)
+        path.quadTo(6, 12, 6, 16)
+        p.drawPath(path)
+        p.setBrush(Qt.NoBrush)
+        p.drawLine(42, 30, 42, 52)
+        p.drawLine(33, 44, 42, 53)
+        p.drawLine(51, 44, 42, 53)
+        p.end()
+        return pm
+
+    def set_active(self, on: bool, text: Optional[str] = None) -> None:
+        """Called on hover, while a drag is over the window, and when the theme or text size changes."""
+        self._on = on
+        t = self._colors()
+        hot = on or self._hover
+        a = QColor(t["accent"])
+        bg = (f"background: rgba({a.red()},{a.green()},{a.blue()},0.14);" if on else
+              "background: rgba(127,127,127,0.06);" if self._hover else "background: transparent;")
+        self.setStyleSheet(f"QFrame#dropzone {{ border: 2px dashed {t['accent'] if hot else t['border']}; "
+                           f"border-radius: 12px; {bg} }}")
+        self.icon.setPixmap(self._pixmap(t["accent"]))
+        size = t.get("title_px", "17")
+        self.title.setStyleSheet(f"background: transparent; font-weight: 700; font-size: {size}px; "
+                                 f"color: {t['accent'] if hot else t['bright']};")
+        self.icon.setStyleSheet("background: transparent;")
+        self.sub.setStyleSheet(f"background: transparent; color: {t['dim']};")
+        self.title.setText(text or ("Drop to add" if on else self.TITLE))
+
+    def enterEvent(self, e) -> None:  # noqa: N802
+        self._hover = True
+        self.set_active(self._on)
+        super().enterEvent(e)
+
+    def leaveEvent(self, e) -> None:  # noqa: N802
+        self._hover = False
+        self.set_active(self._on)
+        super().leaveEvent(e)
+
+    def mouseReleaseEvent(self, e) -> None:  # noqa: N802
+        if e.button() == Qt.LeftButton and self.rect().contains(e.position().toPoint()):
+            self._on_click()
+        super().mouseReleaseEvent(e)
+
+
 class RemoteFolderDialog(QDialog):
     """Folder tree of the other computer (like a Finder / Explorer sidebar): click the arrows to open folders.
 
@@ -377,10 +473,12 @@ class RemoteFolderDialog(QDialog):
     """
     loaded = Signal(str, object)
 
-    def __init__(self, parent: QWidget, ctl: Controller, start: str) -> None:
+    def __init__(self, parent: QWidget, ctl: Controller, start: str, user: str = "", host: str = "",
+                 idx: Optional[Tuple[int, int]] = None) -> None:
         super().__init__(parent)
         from PySide6.QtWidgets import QTreeWidget
         self.ctl, self.chosen, self._pending = ctl, "", []
+        self.user, self.host, self.idx = user, host, idx
         self.setWindowTitle("Choose the folder on the other computer")
         self.resize(600, 520)
         v = QVBoxLayout(self)
@@ -434,7 +532,7 @@ class RemoteFolderDialog(QDialog):
 
         def work() -> None:
             try:
-                self.loaded.emit(path, self.ctl.remote_dirs(path))
+                self.loaded.emit(path, self.ctl.remote_dirs(path, self.user, self.host))
             except Exception as exc:  # noqa: BLE001
                 self.loaded.emit(path, str(exc))
 
@@ -523,7 +621,7 @@ class RemoteFolderDialog(QDialog):
     def _login(self) -> None:
         win = self.parent()
         self.reject()
-        win.setup_login()
+        win.setup_login(*(self.idx or ()))
 
     def new_folder(self) -> None:
         base = self._chosen_path()
@@ -582,7 +680,9 @@ class Workbench(QMainWindow):
         self.mono = QFont(MONO_FAMILY)
         self.mono.setPixelSize(12)
         self._build()
+        self.setAcceptDrops(True)
         self._menus()
+
         self._load()
         self._loading = False
         self._apply_style()
@@ -610,6 +710,7 @@ class Workbench(QMainWindow):
         app = QApplication.instance()
         app.setStyleSheet(stylesheet(self.theme, self.fscale))
         self._rerender_texts()
+        self.dropzone.set_active(False)
         for lst in (self.steps_list, self.tools_list):
             lst.setFixedHeight(round(46 * self.fscale) * lst.count() + 6)
             lst.viewport().update()
@@ -888,92 +989,44 @@ class Workbench(QMainWindow):
 
     def _build_pages(self) -> None:
         # 1 Folder
-        v, _ = self._page("folder", "1 · Folder", "Choose the folder you want to back up.")
+        v, scroll = self._page("folder", "1 · Folders & targets",
+                               "Choose the folders to back up, then where their copies go. Add as many as you like.")
+        self.pages["targets"] = scroll   # older links / commands to "Targets" open this page
         self._about_card(v, "folder")
         card, cv = self._card("Settings")
-        self.e_source = QLineEdit()
-        self.e_source.setPlaceholderText("e.g. /Users/you/Documents/Projects")
-        btn = QPushButton("Choose…")
+        head = QHBoxLayout()
+        head.addWidget(QLabel("<b>Folders to back up</b>"))
+        head.addStretch(1)
+        btn = QPushButton("Add folder…")
         btn.clicked.connect(self.pick_source)
-        self._field(cv, "Folder to back up", self._row(self.e_source, btn),
-                    "Everything inside it, including sub-folders, is copied. The original is never changed.")
+        head.addWidget(btn)
+        cv.addLayout(head)
+        self.folder_box = QWidget()
+        self.folder_box.setObjectName("plain")
+        self.folder_rows = QVBoxLayout(self.folder_box)
+        self.folder_rows.setContentsMargins(0, 0, 0, 0)
+        self.folder_rows.setSpacing(8)
+        cv.addWidget(self.folder_box)
+        self.dropzone = DropZone(self.pick_source,
+                                 lambda: {**THEMES[self.theme], "title_px": str(round(13 * self.fscale * 1.4))})
+        cv.addWidget(self.dropzone)
+        cv.addWidget(self._label(
+            "Everything inside each folder, including sub-folders, is copied; the originals are never changed. "
+            "Pick a rule for each target: <b>Backup</b> keeps files in the backup after you delete them here "
+            "(the safe choice). <b>Mirror</b> makes the backup an exact copy, so files deleted here are deleted "
+            "from the backup too. <b>Two-way</b> keeps both sides equal: changes go both ways and nothing is "
+            "deleted. <b>to</b> is the folder it is copied to there. A folder can have several targets: press "
+            "<b>+ Other computer</b> or <b>+ External drive</b> to add one, <b>✕</b> to remove one (nothing is "
+            "deleted).", "dim", wrap=True))
         v.addWidget(card)
+
         self._nav_buttons(v, "folder")
 
-        # 2 Targets
-        v, _ = self._page("targets", "2 · Targets", "Where should the copy go? Tick one or both.")
-        self._about_card(v, "targets")
-        card, cv = self._card("Other computer")
-        self.chk_remote, box = self._check("Back up to another computer",
-                                           "Uses SSH (Remote Login on a Mac, openssh-server on Linux).")
-        cv.addWidget(box)
-        self.cb_remote_mode = self._combo(items=core.MODES)
-        self._field(cv, "Mode", self.cb_remote_mode,
-                    "One-way: a backup, this computer is the master. Two-way: both sides stay equal; deletions "
-                    "are never propagated.")
-        self.cb_host = self._combo(editable=True)
-        scan = QPushButton("Scan")
-        scan.clicked.connect(self.ctl.scan)
-        self._field(cv, "Computer", self._row(self.cb_host, scan),
-                    "Pick it from the scan or type its name (for example Jays-MacBook.local).")
-        self.cb_user = self._combo(editable=True)
-        self._field(cv, "Username", self.cb_user, "The account name on that computer.")
-        self.e_rdest = QLineEdit()
-        rbrowse = QPushButton("Browse…")
-        rbrowse.setToolTip("Look through the folders on the other computer")
-        rbrowse.clicked.connect(self.pick_remote)
-        self._field(cv, "Folder on that computer (full path)", self._row(self.e_rdest, rbrowse),
-                    "Where the copy is stored over there, for example /Users/jay/Backups/Projects. Press Browse… "
-                    "to look through that computer (after the secure login is set up).")
-        r = QHBoxLayout()
-        b = QPushButton("Set up secure login…")
-        b.clicked.connect(self.setup_login)
-        r.addWidget(b)
-        b = QPushButton("Test connection")
-        b.clicked.connect(self._test)
-        r.addWidget(b)
-        r.addStretch(1)
-        cv.addLayout(r)
-        self.conn_note = self._label("", wrap=True)
-        cv.addWidget(self.conn_note)
-        self.sum_remote = self._label("", "dim", wrap=True)
-        cv.addWidget(self.sum_remote)
-        v.addWidget(card)
-
-        card, cv = self._card("External drive")
-        self.chk_ext, box = self._check("Back up to an external drive", "A USB or Thunderbolt disk that is plugged in.")
-        cv.addWidget(box)
-        self.cb_ext_mode = self._combo(items=core.MODES)
-        self._field(cv, "Mode", self.cb_ext_mode, "Same meaning as above.")
-        self.cb_vol = self._combo(editable=True)
-        refresh = QPushButton("↻")
-        refresh.setFixedWidth(44)
-        refresh.setToolTip("Look for drives again")
-        refresh.clicked.connect(self._refresh_volumes)
-        vbrowse = QPushButton("Browse…")
-        vbrowse.setToolTip("Pick the drive (or any folder) in a file window")
-        vbrowse.clicked.connect(self.pick_drive)
-        self._field(cv, "Drive", self._row(self.cb_vol, refresh, vbrowse),
-                    "Plug the drive in, then press ↻, or press Browse… to pick it in a window.")
-        self.e_sub = QLineEdit()
-        dbrowse = QPushButton("Browse…")
-        dbrowse.setToolTip("Look through the folders on the drive")
-        dbrowse.clicked.connect(self.pick_drive_folder)
-        self._field(cv, "Folder on drive", self._row(self.e_sub, dbrowse),
-                    "A folder name on the drive. It is created if it is missing.")
-        self.sum_ext = self._label("", "dim", wrap=True)
-        cv.addWidget(self.sum_ext)
-        v.addWidget(card)
-        self._nav_buttons(v, "targets")
-
         # 3 Options
-        v, _ = self._page("options", "3 · Options", "Safety rules and the look of the app. The defaults are safe.")
+        v, _ = self._page("options", "2 · Options", "Safety rules and the look of the app. The defaults are safe.")
         self._about_card(v, "options")
         card, cv = self._card("Backup")
-        self.chk_mirror, box = self._check(
-            "Mirror deletions (one-way targets only)",
-            "Files deleted here are also deleted from the backups. Off by default; run a Preview first.")
-        cv.addWidget(box)
+        cv.addWidget(self._label("Backup, Mirror or Two-way is chosen for each folder in step 1.", "dim", wrap=True))
         self.chk_exfat, box = self._check(
             "External drive is exFAT/FAT32",
             "Skips file permissions and owners that these drive types cannot store.")
@@ -998,7 +1051,7 @@ class Workbench(QMainWindow):
         self._nav_buttons(v, "options")
 
         # 4 Schedule
-        v, _ = self._page("schedule", "4 · Schedule", "Run the saved backup automatically.")
+        v, _ = self._page("schedule", "3 · Schedule", "Run the saved backup automatically.")
         self._about_card(v, "schedule")
         card, cv = self._card("Settings")
         self.cb_sched = self._combo(items=core.SCHEDULES)
@@ -1013,7 +1066,7 @@ class Workbench(QMainWindow):
         self._nav_buttons(v, "schedule")
 
         # 5 Back up
-        v, _ = self._page("run", "5 · Back up", "Preview first, then run. Watch the log below.")
+        v, _ = self._page("run", "4 · Back up", "Preview first, then run. Watch the log below.")
         self.banner = QLabel()
         self.banner.setAlignment(Qt.AlignCenter)
         self.banner.hide()
@@ -1223,35 +1276,17 @@ class Workbench(QMainWindow):
 
     # ------------------------------------------------------------------ config <-> widgets
     def _wire(self) -> None:
-        for w in (self.e_source, self.e_rdest, self.e_sub):
-            w.textChanged.connect(self._dirty)
-        for w in (self.chk_remote, self.chk_ext, self.chk_mirror, self.chk_exfat):
-            w.toggled.connect(self._dirty)
-        for w in (self.cb_remote_mode, self.cb_ext_mode, self.cb_sched):
-            w.currentTextChanged.connect(self._dirty)
-        for w in (self.cb_host, self.cb_user, self.cb_vol):
-            w.editTextChanged.connect(self._dirty)
-        self.cb_host.lineEdit().editingFinished.connect(
-            lambda: self.cb_host.setEditText(core.normalize_host(self.cb_host.currentText())))
+        self.chk_exfat.toggled.connect(self._dirty)
+        self.cb_sched.currentTextChanged.connect(self._dirty)
 
     def _load(self) -> None:
         self._wire()
         c = self.cfg
-        self.e_source.setText(c.source)
-        self.chk_remote.setChecked(c.remote_enabled)
-        self.cb_remote_mode.setCurrentText(c.remote_mode if c.remote_mode in core.MODES else core.ONE_WAY)
-        self.cb_host.addItems(c.known_hosts)
-        self.cb_host.setEditText(c.remote_host)
-        self.cb_user.addItems(list(dict.fromkeys([core.local_username(), *c.known_users])))
-        self.cb_user.setEditText(c.remote_user or core.local_username())
-        self.e_rdest.setText(c.remote_dest)
-        self.chk_ext.setChecked(c.external_enabled)
-        self.cb_ext_mode.setCurrentText(c.external_mode if c.external_mode in core.MODES else core.ONE_WAY)
-        self.cb_vol.setEditText(c.external_volume)
-        self.e_sub.setText(c.external_subfolder)
-        self.chk_mirror.setChecked(c.mirror_deletions)
+        self._hosts: List[str] = []
+        self._volumes: List[str] = core.list_volumes()
         self.chk_exfat.setChecked(c.exfat)
         self.cb_sched.setCurrentText(c.schedule if c.schedule in core.SCHEDULES else "Off")
+        self._render_folders()
 
     def _dirty(self, *_a) -> None:
         if not self._loading:
@@ -1259,17 +1294,6 @@ class Workbench(QMainWindow):
 
     def _commit(self) -> None:
         c = self.cfg
-        c.source = self.e_source.text().strip()
-        c.remote_enabled = self.chk_remote.isChecked()
-        c.remote_mode = self.cb_remote_mode.currentText()
-        c.remote_host = core.normalize_host(self.cb_host.currentText())
-        c.remote_user = self.cb_user.currentText().strip()
-        c.remote_dest = self.e_rdest.text().strip()
-        c.external_enabled = self.chk_ext.isChecked()
-        c.external_mode = self.cb_ext_mode.currentText()
-        c.external_volume = self.cb_vol.currentText().strip()
-        c.external_subfolder = self.e_sub.text().strip()
-        c.mirror_deletions = self.chk_mirror.isChecked()
         c.exfat = self.chk_exfat.isChecked()
         c.schedule = self.cb_sched.currentText()
         self.ctl.commit()
@@ -1284,6 +1308,8 @@ class Workbench(QMainWindow):
     def go(self, pid: str) -> None:
         if pid not in self.pages:
             return
+        if pid == "targets":   # older links: the targets live in step 1 now
+            pid = "folder"
         self.stack.setCurrentWidget(self.pages[pid])
         self.qs.setValue("page", pid)
         self._cur = pid
@@ -1291,14 +1317,12 @@ class Workbench(QMainWindow):
 
     def _update_nav(self) -> None:
         c = self.cfg
-        remote_ok = bool(c.remote_host and c.remote_user and c.remote_dest)
-        ext_ok = bool(c.external_volume)
-        targets_state = ""
-        if (c.remote_enabled and not remote_ok) or (c.external_enabled and not ext_ok):
-            targets_state = "bad"
-        elif (c.remote_enabled and remote_ok) or (c.external_enabled and ext_ok):
-            targets_state = "done"
-        states = {"folder": "done" if c.source else "", "targets": targets_state, "options": "done",
+        folders = c.folder_list()
+        targets = [t for f in folders for t in f["targets"]]
+        incomplete = any(not t["to"] or (not (t["host"] and t["user"]) if t["kind"] == core.REMOTE else not t["volume"])
+                         for t in targets) or any(not f["targets"] for f in folders)
+        folder_state = "bad" if incomplete else ("done" if folders else "")
+        states = {"folder": folder_state, "options": "done",
                   "schedule": "done" if c.schedule != "Off" else "", "run": "done" if self._ran_ok else ""}
         cur = getattr(self, "_cur", "folder")
         for lst, rows in ((self.steps_list, STEPS), (self.tools_list, TOOLS)):
@@ -1323,14 +1347,14 @@ class Workbench(QMainWindow):
             Command("login", "Other computer: Set up secure login"),
             Command("test", "Other computer: Test connection"),
             Command("scan", "Other computer: Scan network for computers"),
-            Command("source", "Choose folder to back up"),
+            Command("source", "Add a folder to back up"),
             Command("browse_remote", "Other computer: Browse folders on it"),
             Command("save", "Save settings", k("Mod+S")),
-            Command("step_folder", "Go to: 1 Folder"),
-            Command("step_targets", "Go to: 2 Targets"),
-            Command("step_options", "Go to: 3 Options"),
-            Command("step_schedule", "Go to: 4 Schedule"),
-            Command("step_run", "Go to: 5 Back up (log)"),
+            Command("step_folder", "Go to: 1 Folders & targets"),
+            Command("step_targets", "Go to: Targets (other computer, drive)"),
+            Command("step_options", "Go to: 2 Options"),
+            Command("step_schedule", "Go to: 3 Schedule"),
+            Command("step_run", "Go to: 4 Back up (log)"),
             Command("tab_terminal", "Go to: Terminal", "Ctrl+`"),
             Command("tab_problems", "Go to: Problems"),
             Command("tab_assist", "Ask Claude: Change this app with Claude Code"),
@@ -1359,7 +1383,7 @@ class Workbench(QMainWindow):
         actions: Dict[str, Callable[[], None]] = {
             "palette": self.palette, "run": lambda: self.run(False), "preview": lambda: self.run(True),
             "stop": self.ctl.stop, "login": self.setup_login, "test": self._test, "scan": self.ctl.scan,
-            "source": self.pick_source, "browse_remote": self.pick_remote, "save": self.save,
+            "source": self.pick_source, "browse_remote": self._browse_first_remote, "save": self.save,
             "step_folder": lambda: self.go("folder"), "step_targets": lambda: self.go("targets"),
             "step_options": lambda: self.go("options"), "step_schedule": lambda: self.go("schedule"),
             "step_run": lambda: self.go("run"), "tab_terminal": self.focus_terminal,
@@ -1397,8 +1421,8 @@ class Workbench(QMainWindow):
                 self.addAction(a)
 
         menu("File", [("source", "Choose Folder to Back Up…"), ("save", "Save Settings"), None, ("quit", "Quit")])
-        menu("View", [("palette", "Command Palette…"), None, ("step_folder", "1 Folder"), ("step_targets", "2 Targets"),
-                      ("step_options", "3 Options"), ("step_schedule", "4 Schedule"), ("step_run", "5 Back up"), None,
+        menu("View", [("palette", "Command Palette…"), None, ("step_folder", "1 Folders & targets"),
+                      ("step_options", "2 Options"), ("step_schedule", "3 Schedule"), ("step_run", "4 Back up"), None,
                       ("tab_terminal", "Terminal"), ("tab_problems", "Problems"), ("tab_assist", "Ask Claude"), None,
                       ("sidebar", "Toggle Sidebar"), ("theme_light", "Light"), ("theme_auto", "Automatic"),
                       ("theme_dark", "Dark"), ("text_bigger", "Bigger Text"), ("text_smaller", "Smaller Text"), None,
@@ -1462,75 +1486,332 @@ class Workbench(QMainWindow):
 
     # ------------------------------------------------------------------ actions
     def pick_source(self) -> None:
-        d = QFileDialog.getExistingDirectory(self, "Choose the folder to back up")
+        d = QFileDialog.getExistingDirectory(self, "Choose a folder to back up")
         if d:
-            self.e_source.setText(d)
+            self.add_folders([d])
 
-    def pick_remote(self) -> None:
-        self._flush()
-        c = self.cfg
-        if not (c.remote_user and c.remote_host):
-            self.sb_msg.setText("Enter the other computer's name and username first.")
+    # ---- the folder list (step 1)
+    def add_folders(self, paths: List[str]) -> None:
+        """Add folders (from the chooser or a drop). Files, and folders already in the list, are skipped."""
+        added, files, dupes = [], [], []
+        for p in paths:
+            name = os.path.basename(p.rstrip("/\\")) or p
+            if not os.path.isdir(p):
+                files.append(name)
+            elif self.cfg.add_folder(p):
+                added.append(name)
+            else:
+                dupes.append(name)
+        msg = []
+        if added:
+            msg.append("Added " + ", ".join(added) + ".")
+        if dupes:
+            msg.append("Already in the list: " + ", ".join(dupes) + ".")
+        if files:
+            msg.append("Skipped files (ursoSYNC backs up folders): " + ", ".join(files[:5])
+                       + ("…" if len(files) > 5 else ""))
+        if msg:
+            self.sb_msg.setText(" ".join(msg))
+        if files and not added:
+            QMessageBox.information(self, "ursoSYNC", "ursoSYNC backs up folders. Drop the folder that holds "
+                                    "these files instead:\n\n" + "\n".join(files[:5]))
+        if added:
+            self._render_folders()
+            self._dirty()
+            self.go("folder")
+
+    def _render_folders(self) -> None:
+        while self.folder_rows.count():
+            w = self.folder_rows.takeAt(0).widget()
+            if w is not None:
+                w.hide()
+                w.deleteLater()
+        folders = self.cfg.folder_list()
+        was, self._loading = self._loading, True   # filling the boxes is not an edit
+        if not folders:
+            self.folder_rows.addWidget(self._label("No folders yet. Drag folders onto the window, or press "
+                                                   "Add folder….", "dim", wrap=True))
+        for i, f in enumerate(folders):
+            self.folder_rows.addWidget(self._folder_row(i, f))
+        self._loading = was
+
+    def _folder_row(self, i: int, f: dict) -> QFrame:
+        row, v = self._card(name="card")
+        row.setProperty("folder_row", f["path"])
+        v.setContentsMargins(14, 10, 10, 10)
+        top = QHBoxLayout()
+        name = os.path.basename(f["path"].rstrip("/\\")) or f["path"]
+        lab = self._label(f"<b>📁 {html_escape(name)}</b>")
+        lab.setToolTip(f["path"])
+        top.addWidget(lab)
+        top.addStretch(1)
+        rm = QPushButton("✕")
+        rm.setObjectName("flat")
+        rm.setToolTip("Remove from the list (nothing is deleted)")
+        rm.setCursor(Qt.PointingHandCursor)
+        rm.clicked.connect(lambda _=False, i=i: self._remove_folder(i))
+        top.addWidget(rm)
+        v.addLayout(top)
+        v.addWidget(self._label(html_escape(f["path"]), "dim", wrap=True))
+        if not f["targets"]:
+            v.addWidget(self._label("No target yet: add another computer or an external drive.", "dim"))
+        for j, t in enumerate(f["targets"]):
+            v.addWidget(self._target_block(i, j, t))
+        add = QHBoxLayout()
+        add.addStretch(1)
+        for kind, text in ((core.REMOTE, "+ Other computer"), (core.DRIVE, "+ External drive")):
+            b = QPushButton(text)
+            b.setToolTip("Add a target to this folder. A folder can go to several computers and drives.")
+            b.clicked.connect(lambda _=False, i=i, k=kind: self._add_target(i, k))
+            add.addWidget(b)
+        v.addLayout(add)
+        return row
+
+    def _target_block(self, i: int, j: int, t: dict) -> QWidget:
+        """One target of folder ``i``: where (computer + user, or drive), its rule, the folder there and ✕."""
+        box = QFrame()
+        box.setObjectName("plain")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setSpacing(6)
+        remote = t["kind"] == core.REMOTE
+        top = QHBoxLayout()
+        top.addWidget(self._label("<b>⇄  Other computer</b>" if remote else "<b>▣  External drive</b>"))
+        top.addStretch(1)
+        seg, buttons = self._segment([(m, m) for m in core.FOLDER_MODES],
+                                     lambda k, i=i, j=j: self._set_target(i, j, "rule", k))
+        seg.setToolTip(RULE_HELP)
+        for b, key in buttons.items():
+            b.setChecked(key == t["rule"])
+        seg.setFixedWidth(300)
+        top.addWidget(seg)
+        rm = QPushButton("✕")
+        rm.setObjectName("flat")
+        rm.setToolTip("Remove this target (nothing is deleted, here or there)")
+        rm.setCursor(Qt.PointingHandCursor)
+        rm.clicked.connect(lambda _=False, i=i, j=j: self._remove_target(i, j))
+        top.addWidget(rm)
+        lay.addLayout(top)
+
+        def line(*widgets: QWidget) -> None:
+            r = QHBoxLayout()
+            r.setContentsMargins(22, 0, 0, 0)
+            for w in widgets:
+                r.addWidget(w, 1 if isinstance(w, (QComboBox, QLineEdit)) else 0)
+            lay.addLayout(r)
+
+        if remote:
+            host = self._combo(editable=True, items=list(dict.fromkeys(self._hosts + self.cfg.known_hosts)))
+            host.setObjectName(f"host_{i}_{j}")
+            host.setEditText(t["host"])
+            host.lineEdit().setPlaceholderText("name.local")
+            host.editTextChanged.connect(lambda v, i=i, j=j: self._set_target(i, j, "host", v))
+            host.lineEdit().editingFinished.connect(lambda w=host: w.setEditText(core.normalize_host(w.currentText())))
+            user = self._combo(editable=True, items=list(dict.fromkeys([core.local_username(), *self.cfg.known_users])))
+            user.setEditText(t["user"])
+            user.editTextChanged.connect(lambda v, i=i, j=j: self._set_target(i, j, "user", v))
+            scan = QPushButton("Scan")
+            scan.setToolTip("Look for computers on your network")
+            scan.clicked.connect(self.ctl.scan)
+            line(self._label("computer", "dim"), host, self._label("user", "dim"), user, scan)
+        else:
+            vol = self._combo(editable=True, items=self._volumes)
+            vol.setObjectName(f"vol_{i}_{j}")
+            vol.setEditText(t["volume"])
+            vol.lineEdit().setPlaceholderText("/Volumes/MyDrive")
+            vol.editTextChanged.connect(lambda v, i=i, j=j: self._set_target(i, j, "volume", v))
+            refresh = QPushButton("↻")
+            refresh.setFixedWidth(44)
+            refresh.setToolTip("Look for drives again")
+            refresh.clicked.connect(self._refresh_volumes)
+            line(self._label("drive", "dim"), vol, refresh)
+        dest = QLineEdit(t["to"])
+        dest.setObjectName(f"to_{i}_{j}")
+        dest.setPlaceholderText("full path there, e.g. /Users/name/Backups/Projects" if remote
+                                else "folder on the drive, e.g. Backups/Projects")
+        dest.setToolTip("The folder this folder is copied to on that target. It is created if it is missing.")
+        dest.textChanged.connect(lambda v, i=i, j=j: self._set_target(i, j, "to", v))
+        browse = QPushButton("Browse…")
+        browse.clicked.connect(lambda _=False, i=i, j=j, e=dest: self._browse_dest(i, j, e))
+        line(self._label("to", "dim"), dest, browse)
+        if remote:
+            login = QPushButton("Set up secure login…")
+            login.clicked.connect(lambda _=False, i=i, j=j: self.setup_login(i, j))
+            test = QPushButton("Test connection")
+            test.clicked.connect(lambda _=False, i=i, j=j: self._test(i, j))
+            note = self._label("", wrap=True)
+            note.setObjectName(f"conn_{i}_{j}")
+            r = QHBoxLayout()
+            r.setContentsMargins(22, 0, 0, 0)
+            r.addWidget(login)
+            r.addWidget(test)
+            r.addWidget(note, 1)
+            lay.addLayout(r)
+        return box
+
+    def _target(self, i: int, j: int) -> Optional[dict]:
+        folders = self.cfg.folder_list()
+        if 0 <= i < len(folders) and 0 <= j < len(folders[i]["targets"]):
+            return folders[i]["targets"][j]
+        return None
+
+    def _set_target(self, i: int, j: int, key: str, value: str) -> None:
+        if self._loading:
             return
-        dlg = RemoteFolderDialog(self, self.ctl, self.e_rdest.text().strip())
-        if dlg.exec() and dlg.chosen:
-            self.e_rdest.setText(dlg.chosen)
+        folders = self.cfg.folder_list()
+        if 0 <= i < len(folders) and 0 <= j < len(folders[i]["targets"]):
+            folders[i]["targets"][j][key] = value
+            self.cfg.set_folders(folders)
+            self._dirty()
 
-    def pick_drive(self) -> None:
-        import os
-        start = "/Volumes" if os.path.isdir("/Volumes") else os.path.expanduser("~")
-        cur = self.cb_vol.currentText().strip()
-        d = QFileDialog.getExistingDirectory(self, "Choose the external drive", cur if os.path.isdir(cur) else start)
-        if d:
-            self.cb_vol.setEditText(d)
+    def _add_target(self, i: int, kind: str) -> None:
+        self._flush()
+        folders = self.cfg.folder_list()
+        if not 0 <= i < len(folders):
+            return
+        same = [t for f in [folders[i]] + folders for t in f["targets"] if t["kind"] == kind]
+        folders[i]["targets"].append(core.suggest_target(self.cfg, kind, folders[i]["path"],
+                                                         like=same[-1] if same else None))
+        self.cfg.set_folders(folders)
+        self._render_folders()
+        self._dirty()
 
-    def pick_drive_folder(self) -> None:
-        import os
-        vol = self.cb_vol.currentText().strip()
+    def _remove_target(self, i: int, j: int) -> None:
+        self._flush()
+        folders = self.cfg.folder_list()
+        if 0 <= i < len(folders) and 0 <= j < len(folders[i]["targets"]):
+            del folders[i]["targets"][j]
+            self.cfg.set_folders(folders)
+            self._render_folders()
+            self._dirty()
+
+    def _first_remote(self) -> Optional[Tuple[int, int]]:
+        for i, f in enumerate(self.cfg.folder_list()):
+            for j, t in enumerate(f["targets"]):
+                if t["kind"] == core.REMOTE:
+                    return i, j
+        return None
+
+    def _browse_first_remote(self) -> None:
+        idx = self._first_remote()
+        self.go("folder")
+        if idx is None:
+            self.sb_msg.setText("No folder has another computer as a target yet: press + Other computer.")
+            return
+        box = self.folder_box.findChild(QLineEdit, f"to_{idx[0]}_{idx[1]}")
+        if box is not None:
+            self._browse_dest(idx[0], idx[1], box)
+
+    def _browse_dest(self, i: int, j: int, edit: QLineEdit) -> None:
+        self._flush()
+        t = self._target(i, j)
+        if t is None:
+            return
+        if t["kind"] == core.REMOTE:
+            if not (t["user"] and t["host"]):
+                self.sb_msg.setText("Enter the other computer and the username first.")
+                return
+            dlg = RemoteFolderDialog(self, self.ctl, t["to"], t["user"], t["host"], (i, j))
+            if dlg.exec() and dlg.chosen:
+                edit.setText(dlg.chosen)
+            return
+        vol = t["volume"]
         if not vol or not os.path.isdir(vol):
             self.sb_msg.setText("Choose a plugged-in drive first.")
             return
-        start = os.path.join(vol, self.e_sub.text().strip()) if self.e_sub.text().strip() else vol
-        d = QFileDialog.getExistingDirectory(self, "Choose the folder on the drive",
-                                             start if os.path.isdir(start) else vol)
+        start = os.path.join(vol, t["to"])
+        d = QFileDialog.getExistingDirectory(self, "Choose the folder on the drive", start if os.path.isdir(start) else vol)
         if not d:
             return
         rel = os.path.relpath(d, vol)
-        if rel.startswith(".."):
-            self.sb_msg.setText("Choose a folder on the selected drive.")
+        if rel.startswith("..") or rel == ".":
+            self.sb_msg.setText("Choose a folder inside the selected drive.")
         else:
-            self.e_sub.setText("" if rel == "." else rel)
+            edit.setText(rel)
 
-    def _refresh_volumes(self) -> None:
-        vols = core.list_volumes()
-        cur = self.cb_vol.currentText()
-        self._loading = True
-        self.cb_vol.clear()
-        self.cb_vol.addItems(vols)
-        self.cb_vol.setEditText(cur or (vols[0] if vols else ""))
-        self._loading = False
-        if not cur and vols:
+    def _set_folder(self, i: int, key: str, value: str) -> None:
+        folders = self.cfg.folder_list()
+        if 0 <= i < len(folders):
+            folders[i][key] = value
+            self.cfg.set_folders(folders)
             self._dirty()
 
-    def setup_login(self) -> None:
+    def _remove_folder(self, i: int) -> None:
+        folders = self.cfg.folder_list()
+        if 0 <= i < len(folders):
+            del folders[i]
+            self.cfg.set_folders(folders)
+            self._render_folders()
+            self._dirty()
+
+    # ---- drag and drop: folders dropped anywhere in the window are added to step 1
+    @staticmethod
+    def _dropped(e) -> List[str]:
+        md = e.mimeData()
+        if not md.hasUrls():
+            return []
+        return [u.toLocalFile().rstrip("/") or "/" for u in md.urls() if u.isLocalFile()]
+
+    def dragEnterEvent(self, e) -> None:  # noqa: N802
+        if self._dropped(e):
+            e.acceptProposedAction()
+            self.dropzone.set_active(True)
+        else:
+            e.ignore()
+
+    def dragMoveEvent(self, e) -> None:  # noqa: N802
+        if self._dropped(e):
+            e.acceptProposedAction()
+
+    def dragLeaveEvent(self, e) -> None:  # noqa: N802
+        self.dropzone.set_active(False)
+
+    def dropEvent(self, e) -> None:  # noqa: N802
+        self.dropzone.set_active(False)
+        paths = self._dropped(e)
+        if paths:
+            e.acceptProposedAction()
+            QTimer.singleShot(0, lambda: self.add_folders(paths))
+
+    def _refresh_volumes(self) -> None:
+        self._volumes = core.list_volumes()
+        for box in self.folder_box.findChildren(QComboBox):
+            if box.objectName().startswith("vol_"):
+                cur = box.currentText()
+                self._loading = True
+                box.clear()
+                box.addItems(self._volumes)
+                box.setEditText(cur)
+                self._loading = False
+        self.sb_msg.setText(f"Found {len(self._volumes)} drive(s)." if self._volumes else "No external drive found.")
+
+    def setup_login(self, i: Optional[int] = None, j: Optional[int] = None) -> None:
         self._flush()
-        c = self.cfg
-        if not (c.remote_user and c.remote_host):
-            self.sb_msg.setText("Enter the other computer's name and username first (step 2 Targets).")
-            self.go("targets")
+        idx = (i, j) if i is not None and j is not None else self._first_remote()
+        t = self._target(*idx) if idx else None
+        if not t or not (t["user"] and t["host"]):
+            self.sb_msg.setText("Add another computer to a folder and enter its name and username first.")
+            self.go("folder")
             return
         pw, ok = QInputDialog.getText(
             self, "Set up secure login",
-            f"Enter the login password for {c.remote_user} on {c.remote_host}.\n"
+            f"Enter the login password for {t['user']} on {t['host']}.\n"
             "It is used once to install a key and is never stored.", QLineEdit.Password)
         if ok and pw:
+            self._conn_idx = idx
             self._conn_start("Setting up the secure login…")
-            self.ctl.setup_key(pw)
+            self.ctl.setup_key(pw, t["user"], t["host"])
 
-    def _test(self) -> None:
+    def _test(self, i: Optional[int] = None, j: Optional[int] = None) -> None:
         self._flush()
+        idx = (i, j) if i is not None and j is not None else self._first_remote()
+        t = self._target(*idx) if idx else None
+        if not t or not (t["user"] and t["host"]):
+            self.sb_msg.setText("Add another computer to a folder and enter its name and username first.")
+            return
+        self._conn_idx = idx
         self._conn_start("Testing the connection…")
-        self.ctl.test_connection()
+        self.ctl.test_connection(t["user"], t["host"])
 
     def _conn_start(self, text: str) -> None:
         """Show progress under the login buttons (stay on the Targets page; details also go to the Log)."""
@@ -1538,15 +1819,20 @@ class Workbench(QMainWindow):
         self._conn_show(text, "dim")
 
     def _conn_show(self, text: str, key: str) -> None:
-        self.conn_note.setText(text)
-        self.conn_note.setStyleSheet(f"color: {THEMES[self.theme][key]}; font-weight: 600;")
+        idx = getattr(self, "_conn_idx", None)
+        note = self.folder_box.findChild(QLabel, f"conn_{idx[0]}_{idx[1]}") if idx else None
+        if note is None:
+            self.sb_msg.setText(text)
+            return
+        note.setText(text)
+        note.setStyleSheet(f"color: {THEMES[self.theme][key]}; font-weight: 600;")
 
     def _conn_line(self, line: str) -> None:
         if not getattr(self, "_conn_wait", False):
             return
         if line.startswith("ERROR"):
             self._conn_wait = False
-            self._conn_show("✕ " + line.split(":", 1)[-1].strip() + "  (details: step 5 Back up → Log)", "err")
+            self._conn_show("✕ " + line.split(":", 1)[-1].strip() + "  (details: step 4 Back up → Log)", "err")
         elif "Connection test" in line:
             self._conn_wait = False
             self._conn_show("✓ " + line.split(":", 1)[-1].strip() if line.startswith("OK") else "✕ " + line, "ok")
@@ -1563,8 +1849,9 @@ class Workbench(QMainWindow):
             return
         if not dry and self.ctl.needs_delete_confirmation():
             r = QMessageBox.question(
-                self, "Mirror deletions is ON",
-                "Files in one-way backup folders that are not in the source folder will be DELETED.\n\n"
+                self, "Mirror is ON",
+                "At least one folder is set to Mirror. Files in its one-way backup that are no longer in the "
+                "folder will be DELETED from the backup.\n\n"
                 "Tip: run 'Preview' first.\n\nContinue?")
             if r != QMessageBox.Yes:
                 return
@@ -1619,20 +1906,16 @@ class Workbench(QMainWindow):
     # ------------------------------------------------------------------ status / events
     def _summary(self) -> None:
         c = self.cfg
-        remote = f"{c.remote_user}@{c.remote_host}" if c.remote_user and c.remote_host else "not set up"
-        ext = c.external_volume.replace("/Volumes/", "") if c.external_volume else "no drive chosen"
-        self.sum_remote.setText(f"Status: {remote}" if c.remote_enabled else "Status: off")
-        self.sum_ext.setText(f"Status: {ext}" if c.external_enabled else "Status: off")
-
-        def line(on: bool, mode: str, text: str) -> str:
-            return f"{text} ({mode.lower()})" if on else f"{text}: off"
-
-        self.sb_left.setText(f"⇄ {line(c.remote_enabled, c.remote_mode, 'Other')}   "
-                             f"▣ {line(c.external_enabled, c.external_mode, 'Drive')}   ◷ {c.schedule}")
+        folders = c.folder_list()
+        n, m = len(folders), sum(len(f["targets"]) for f in folders)
+        self.sb_left.setText(f"📁 {n} folder{'s' if n != 1 else ''}   ⇄ {m} target{'s' if m != 1 else ''}   "
+                             f"◷ {c.schedule}")
         self.sum_all.setText("<br>".join([
-            f"<b>Folder:</b> {c.source or 'not chosen yet (step 1)'}",
-            f"<b>Other computer:</b> {remote + ' · ' + c.remote_mode if c.remote_enabled else 'off'}",
-            f"<b>External drive:</b> {ext + ' · ' + c.external_mode if c.external_enabled else 'off'}",
+            "<b>Folders:</b> " + ("".join(
+                f"<br>&nbsp;&nbsp;• {html_escape(f['path'])}"
+                + ("".join(f"<br>&nbsp;&nbsp;&nbsp;&nbsp;→ {html_escape(core.target_where(t))} ({t['rule']})"
+                           for t in f["targets"]) or " · no target yet")
+                for f in folders) or "not chosen yet (step 1)"),
             f"<b>Schedule:</b> {c.schedule}"]))
         self._update_nav()
 
@@ -1663,13 +1946,19 @@ class Workbench(QMainWindow):
             self.sb_msg.setText(str(payload))
         elif kind == "hosts":
             hosts = list(payload)  # type: ignore[arg-type]
-            cur = self.cb_host.currentText()
+            self._hosts = hosts
             self._loading = True
-            self.cb_host.clear()
-            self.cb_host.addItems(list(dict.fromkeys(hosts + self.cfg.known_hosts)))
-            self.cb_host.setEditText(cur or (hosts[0] if hosts else ""))
+            for box in self.folder_box.findChildren(QComboBox):
+                if box.objectName().startswith("host_"):
+                    cur = box.currentText()
+                    box.clear()
+                    box.addItems(list(dict.fromkeys(hosts + self.cfg.known_hosts)))
+                    box.setEditText(cur or (hosts[0] if hosts else ""))
             self._loading = False
-            self._dirty()
+            for box in self.folder_box.findChildren(QComboBox):   # an empty computer box takes the first found
+                if box.objectName().startswith("host_") and box.currentText():
+                    i, j = (int(x) for x in box.objectName().split("_")[1:])
+                    self._set_target(i, j, "host", box.currentText())
             self.sb_msg.setText(f"Found {len(hosts)} computer(s) offering SSH." if hosts
                                 else "No computers found. Is its SSH server on? Type the name instead.")
         elif kind == "busy":

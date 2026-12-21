@@ -258,13 +258,13 @@ def _delete_other(cfg: core.Config, target: str, extra: List[str], log: LogFn) -
 def sync_one_way(cfg: core.Config, target: str, log: LogFn, dry_run: bool = False,
                  stop: Optional[threading.Event] = None) -> bool:
     """Make the target folder match the source (copy new/changed files; optionally delete extras)."""
-    try:
-        a = core.list_local(cfg.source)
-        b = (core.list_remote(cfg, cfg.remote_dest) if target == "remote"
-             else core.list_local(core.external_dest(cfg)))
+    try:  # folders either side may not read are left out of both lists: never copied, never mirrored away
+        a, b, skipped = core.list_both(cfg, target)
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
         log(f"ERROR: could not list folders: {exc}")
         return False
+    for side, rel in skipped[:50]:
+        log(f"WARNING: no permission to read {rel or 'the folder'} on {side}; skipped")
     to_copy = [p for p in sorted(a) if p not in b or not core.same_meta(a[p], b[p])]
     extra = [p for p in sorted(b) if p not in a] if cfg.mirror_deletions else []
     log(f"{len(a)} files in the source; {len(to_copy)} to copy"

@@ -69,7 +69,7 @@ def test_config_roundtrip_and_ignores_unknown(server, tmp_path):
     assert code == 200
     st = json.loads(call(base, "/api/state", app)[1])
     assert st["config"]["source"] == str(src) and st["config"]["known_hosts"] == []
-    assert "Turn on at least one backup target." in st["problems"]
+    assert "'proj' has no target yet: add another computer or an external drive to it." in st["problems"]
 
 
 def test_dry_run_and_backup(server, tmp_path):
@@ -120,3 +120,26 @@ def test_list_dir(tmp_path):
     (tmp_path / "f.txt").write_text("x")
     d = web.list_dir(str(tmp_path))
     assert d["dirs"] == ["one"] and d["path"] == str(tmp_path.resolve())
+
+
+def test_find_folders(tmp_path):
+    (tmp_path / "a" / "Data").mkdir(parents=True)
+    (tmp_path / ".hid" / "Data").mkdir(parents=True)
+    (tmp_path / "b" / "c" / "Data").mkdir(parents=True)
+    found = web.find_folders("Data", roots=[tmp_path])
+    assert sorted(found) == sorted([str(tmp_path / "a" / "Data"), str(tmp_path / "b" / "c" / "Data")])
+    assert web.find_folders("../etc", roots=[tmp_path]) == []
+
+
+def test_add_folders_api(server, tmp_path):
+    base, app, _ = server
+    a = tmp_path / "x" / "Alpha"
+    a.mkdir(parents=True)
+    r = json.loads(call(base, "/api/add_folders", app, {"paths": [str(a), str(a), str(tmp_path / "nope")]})[1])
+    assert r["added"] == [str(a)] and len(r["skipped"]) == 2
+    assert r["config"]["folders"][0]["path"] == str(a)
+    call(base, "/api/config", app, {"folders": [{"path": str(a), "targets": [
+        {"kind": "remote", "rule": "Two-way", "user": "me", "host": "m.local", "to": "/Users/me/A"},
+        {"kind": "drive", "rule": "Mirror", "volume": "/Volumes/D", "to": "A"}]}]})
+    f = app.ctl.cfg.folders[0]
+    assert [t["rule"] for t in f["targets"]] == ["Two-way", "Mirror"] and app.ctl.cfg.source == str(a)

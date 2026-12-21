@@ -17,21 +17,20 @@ This manual is written for people who have never used a backup tool before. Ever
 3. [Quick start in 10 steps](#3-quick-start-in-10-steps)
 4. [Prepare the other computer](#4-prepare-the-other-computer-only-for-the-other-computer-target)
 5. [A tour of the window](#5-a-tour-of-the-window)
-6. [Step 1: Folder](#6-step-1-folder)
-7. [Step 2: Targets](#7-step-2-targets)
-8. [Step 3: Options](#8-step-3-options)
-9. [Step 4: Schedule](#9-step-4-schedule)
-10. [Step 5: Back up](#10-step-5-back-up)
-11. [Tools: Terminal, Problems, Ask Claude, Guide](#11-tools)
-12. [Command palette and keyboard shortcuts](#12-command-palette-and-keyboard-shortcuts)
-13. [Light, dark and text size](#13-light-dark-and-text-size)
-14. [The web page version](#14-the-web-page-version)
-15. [Where ursoSYNC keeps its files](#15-where-ursosync-keeps-its-files)
-16. [Safety: what ursoSYNC will and will not do](#16-safety-what-ursosync-will-and-will-not-do)
-17. [Troubleshooting](#17-troubleshooting)
-18. [Frequently asked questions](#18-frequently-asked-questions)
-19. [Uninstall and turn things off](#19-uninstall-and-turn-things-off)
-20. [Credits and license](#20-credits-and-license)
+6. [Step 1: Folders & targets](#6-step-1-folders--targets)
+7. [Step 2: Options](#7-step-2-options)
+8. [Step 3: Schedule](#8-step-3-schedule)
+9. [Step 4: Back up](#9-step-4-back-up)
+10. [Tools: Terminal, Problems, Ask Claude, Guide](#10-tools)
+11. [Command palette and keyboard shortcuts](#11-command-palette-and-keyboard-shortcuts)
+12. [Light, dark and text size](#12-light-dark-and-text-size)
+13. [The web page version](#13-the-web-page-version)
+14. [Where ursoSYNC keeps its files](#14-where-ursosync-keeps-its-files)
+15. [Safety: what ursoSYNC will and will not do](#15-safety-what-ursosync-will-and-will-not-do)
+16. [Troubleshooting](#16-troubleshooting)
+17. [Frequently asked questions](#17-frequently-asked-questions)
+18. [Uninstall and turn things off](#18-uninstall-and-turn-things-off)
+19. [Credits and license](#19-credits-and-license)
 
 ---
 
@@ -51,7 +50,7 @@ Two examples:
 - **One-way to an external drive.** Your thesis folder is copied to the drive *BACKUP-DRIVE* every night. If your laptop dies, the copy is on the drive.
 - **Two-way between two Macs.** You edit a document on your laptop at work; at home your desktop has the new version after the next sync.
 
-A third setting, **Mirror deletions** (see [Step 3](#8-step-3-options)), is off by default. When it is off, one-way backups only *add and update* files, so nothing is ever lost by accident.
+You choose this in [Step 1](#6-step-1-folders--targets), separately for each folder and each target, and one-way comes in two kinds: **Backup** (the default) only *adds and updates* files, so nothing is ever lost by accident; **Mirror** makes the backup an exact copy, so a file you delete is also deleted from the backup. So one folder can be mirrored to the external drive and synced two-way with your other computer, while another folder is only backed up.
 
 ---
 
@@ -87,15 +86,15 @@ ursosync --web                # opens the web page version instead
 ## 3. Quick start in 10 steps
 
 1. Open **ursoSYNC**.
-2. **Step 1 Folder:** click **Choose…** and pick the folder you want to back up.
-3. **Step 2 Targets:** tick **Back up to an external drive**, pick your drive, and type a folder name for the copy.
-4. (Optional) Tick **Back up to another computer**, then scan or type its name and your username there, click **Browse…** to choose the folder, click **Set up secure login…** once, and click **Test connection**.
-5. Leave **Mode** on **One-way** unless you really want two-way.
-6. **Step 3 Options:** leave everything as it is for the first time.
-7. Click **Preview (dry run)** on **Step 5 Back up**. Read the log. Nothing is copied yet.
+2. **Step 1 Folders & targets:** drag the folders you want to back up onto the window (or click **Add folder…**). Leave each on **Backup**.
+3. Under a folder, press **+ External drive**, pick your drive, and check the folder name for the copy (**to**).
+4. (Optional) Press **+ Other computer**, then scan or type its name and your username there, click **Browse…** to choose the folder, click **Set up secure login…** once, and click **Test connection**.
+5. Leave each folder on **Backup** unless you really want Mirror or Two-way.
+6. **Step 2 Options:** leave everything as it is for the first time.
+7. Click **Preview (dry run)** on **Step 4 Back up**. Read the log. Nothing is copied yet.
 8. Happy with the list? Click **Back up now**.
 9. Look for **finished OK** at the end of the log.
-10. (Optional) **Step 4 Schedule:** choose how often the backup should run by itself and click **Apply schedule**.
+10. (Optional) **Step 3 Schedule:** choose how often the backup should run by itself and click **Apply schedule**.
 
 ---
 
@@ -134,14 +133,14 @@ The window has two parts: a **sidebar** on the left and one **page** on the righ
 | Part | What it does |
 |---|---|
 | **Brand header** (top left) | The ursoSYNC mark, name and tagline. |
-| **STEPS** | Five numbered steps: **Folder, Targets, Options, Schedule, Back up**. The circle is **green** with a check mark when the step is complete, **red** when something needs attention, **blue** for the step you are looking at, and a plain number when you have not been there yet. |
+| **STEPS** | Four numbered steps: **Folders & targets, Options, Schedule, Back up**. The circle is **green** with a check mark when the step is complete, **red** when something needs attention, **blue** for the step you are looking at, and a plain number when you have not been there yet. |
 | **Back up now** (blue button) | Starts the backup from any page. |
 | **TOOLS** | **Terminal**, **Problems**, **Ask Claude** and **Guide**. |
 | **TEXT SIZE** | Three sizes: small **A**, normal **A**, large **A**. |
 | **APPEARANCE** | **Light**, **Auto** (follows your computer) or **Dark**. |
 | **Version line** | Shows the version, the license and the copyright. |
 | **Page** | Each page has a title, a blue **About this step** card (click **Hide** to fold it away), one or more **settings cards**, and **Previous / Next** buttons at the bottom. |
-| **Status bar** (bottom) | Left to right: the target and mode for the other computer, the same for the drive, the schedule, the number of problems (click it to open Problems), and the newest message on the right. |
+| **Status bar** (bottom) | Left to right: the number of folders, whether the other computer and the drive are on, the schedule, the number of problems (click it to open Problems), and the newest message on the right. |
 | **Divider** | The thin dotted line between the sidebar and the page. Drag it to make the sidebar wider or narrower. **Options → Reset layout** puts it back. |
 | **Menu bar** | **File, View, Run, Help**. On a Mac this is the normal menu bar at the top of the screen. On Windows and Linux it is inside the window. Every menu item is also in the command palette. |
 
@@ -149,11 +148,31 @@ Your settings are saved automatically when you change pages, run a backup or clo
 
 ---
 
-## 6. Step 1: Folder
+## 6. Step 1: Folders & targets
 
-![Step 1 Folder](screenshots/01-folder.png)
+Each folder you back up has its own list of **targets**: the places its copies go. A target is another computer or an external drive, and a folder can have as many as you like (for example two computers and a drive).
 
-**Folder to back up.** Click **Choose…** (or type the path) and pick the folder. Everything inside it, including all sub-folders, is copied. Your original folder is only read, never changed (except in two-way mode, where new files from the other side are added to it).
+### 6.1 Folders to back up
+
+![Step 1 Folders & targets](screenshots/01-folder.png)
+
+**Folders to back up.** Drag one or more folders from Finder or File Explorer anywhere onto the ursoSYNC window (the big dashed area lights up), or click the dashed area or **Add folder…** to pick one. Add as many folders as you like. Everything inside each folder, including all sub-folders, is copied. Your original folders are only read, never changed (except in two-way mode, where new files from the other side are added to them). If you drop a single file, ursoSYNC skips it and tells you: it backs up folders, so drop the folder that holds the file.
+
+A new folder starts with no target. Under it, press **+ Other computer** and/or **+ External drive** to choose where it goes. The computer and drive you used last are filled in, with a **to** folder of the folder's own name; check it before the first run.
+
+| Setting | What it does |
+|---|---|
+| **+ Other computer** / **+ External drive** | Adds a target to this folder. |
+| **Backup** | One-way, the safe default. New and changed files are copied. A file you delete here **stays** in the backup. |
+| **Mirror** | One-way. The backup becomes an **exact copy** of this folder: a file you delete here is also **deleted from the backup**. **Back up now** asks you to confirm first; run a **Preview** before the first real run. |
+| **Two-way** | Both sides stay equal: new and changed files go both ways, deleted files are never deleted on the other side, and if both sides changed a file the older one is kept as a `.conflict-` copy. |
+| **to** | The folder this folder is copied to on that target: a full path on the other computer (for example `/Users/name/Backups/Projects`), or a folder on the drive (for example `Backups/Projects`). It is created if it is missing. Press **Browse…** to pick one. Two copies can never go to the same place on one computer or drive, or one inside the other. |
+| **✕** next to a target | Removes that target. Nothing is deleted, here or there. |
+| **✕** next to the folder name | Removes the folder from the list. Nothing is deleted, here or in the backup. |
+
+Settings saved by older versions keep working: each folder gets the targets it had, with the same mode and the same folder there (One-way becomes Backup, or Mirror if "Mirror deletions" was on).
+
+**In the web page** (`ursosync --web`) you can drag folders onto the page too. A browser only tells the page a dropped folder's *name*, not where it is, so ursoSYNC looks for a folder with that name in your home folder. If it finds exactly one, it is added; if it finds several (or none), it asks you to pick.
 
 Good choices: *Documents*, *Projects*, *Photos*, a research data folder.
 
@@ -162,29 +181,23 @@ ursoSYNC will refuse these, to protect you from huge or dangerous copies:
 - your whole disk (for example `/` or `C:\`),
 - your home folder itself (pick a folder *inside* it).
 
----
+### 6.2 The targets of a folder
 
-## 7. Step 2: Targets
+#### Other computer
 
-A **target** is a place where the copy goes. You can use one or both.
-
-### 7.1 Other computer
-
-![Step 2 Targets with the other computer connected](screenshots/03-targets-connected.png)
+![An other-computer target](screenshots/03-targets-connected.png)
 
 | Field | What to enter or do |
 |---|---|
-| **Back up to another computer** | Tick this to use the target. Everything below belongs to it. |
-| **Mode** | **One-way** (a backup) or **Two-way** (keep both sides equal). See [What ursoSYNC does](#1-what-ursosync-does). |
-| **Computer** | The name of the other computer. Click **Scan** to look for computers on your network (Mac and Linux), then pick one from the list. Or type it. A Mac's friendly name such as `Alex's MacBook Pro` is converted for you to `Alexs-MacBook-Pro.local`. An internet address such as `192.168.1.20` or a name such as `nas.example.com` works as you type it. |
+| **computer** | The name of the other computer. Click **Scan** to look for computers on your network (Mac and Linux), then pick one from the list. Or type it. A Mac's friendly name such as `Alex's MacBook Pro` is converted for you to `Alexs-MacBook-Pro.local`. An internet address such as `192.168.1.20` or a name such as `nas.example.com` works as you type it. |
 | **Scan** | Looks for computers on your network. It uses Bonjour on a Mac and Avahi on Linux (install `avahi-utils` if nothing is found). Windows has no scan, so type the name. |
-| **Username** | The short account name on the other computer (see [section 4](#4-prepare-the-other-computer-only-for-the-other-computer-target)). The drop-down remembers names you used before. |
-| **Folder on that computer (full path)** | Where the copy is stored over there. It must be a full path starting with `/`, for example `/Users/ursus/Backups` or `/home/ursus/Backups`. It is created if it does not exist. Paths that are too short (like `/` or `/Users`) are refused for safety. |
-| **Browse…** | Opens a folder tree of the other computer (see below). Works after the secure login is set up. |
-| **Set up secure login…** | One-time setup so ursoSYNC can connect without asking for a password each time (see below). |
-| **Test connection** | Checks that the other computer can be reached without a password. The green line says **Connection test: Connected.** The line under it shows who connects to whom. |
+| **user** | The short account name on the other computer (see [section 4](#4-prepare-the-other-computer-only-for-the-other-computer-target)). The drop-down remembers names you used before. |
+| **to** | Where the copy is stored over there. It must be a full path starting with `/`, for example `/Users/ursus/Backups/Projects`. Paths that are too short (like `/` or `/Users`) are refused for safety. |
+| **Browse…** | Opens a folder tree of that computer (see below). Works after the secure login is set up. |
+| **Set up secure login…** | One-time setup per computer so ursoSYNC can connect without asking for a password each time (see below). |
+| **Test connection** | Checks that the computer can be reached without a password. The line next to the button says **Connected.** |
 
-#### Set up secure login (one time)
+##### Set up secure login (one time)
 
 ![The secure login box](screenshots/05-secure-login.png)
 
@@ -194,36 +207,33 @@ A **target** is a place where the copy goes. You can use one or both.
 
 The password is used once and is **never stored**. After this, backups run without any password. If you type the wrong username or password you will see *Permission denied*; try again.
 
-#### Browse folders on the other computer
+##### Browse folders on the other computer
 
 ![The remote folder tree](screenshots/04-remote-folder-tree.png)
 
 Click **Browse…** next to the folder box. Click the little arrows to open folders and click a folder to select it. If the secure login is missing, the window offers **Set up secure login…**, and **Try again** reconnects. You can also click **New folder…** to make one on the other computer. This saves you from typing long paths.
 
-### 7.2 External drive
+#### External drive
 
-![Step 2 Targets with the external drive](screenshots/03b-targets-drive.png)
+![An external-drive target](screenshots/03b-targets-drive.png)
 
 | Field | What to enter or do |
 |---|---|
-| **Back up to an external drive** | Tick this to use the drive target. |
-| **Mode** | **One-way** or **Two-way**, the same as for the other computer. |
-| **Drive** | Pick the drive from the list. Click the **↻** button to look again after you plug a drive in. Only external drives are listed (never your main disk). |
-| **Folder on drive** | The name of the folder to create on the drive, for example `ThesisData`. Click **Browse…** to pick an existing folder in a window. The backup folder can **not** be the same as the source folder. |
+| **drive** | Pick the drive from the list, or type its path. Click the **↻** button to look again after you plug a drive in. Only external drives are listed (never your main disk). |
+| **to** | The folder on the drive for this folder's copy, for example `Backups/Projects`. Click **Browse…** to pick an existing folder in a window. It can **not** be the same as the source folder. |
 
-If the drive is unplugged when a backup runs, the drive part is skipped and the log says **external drive is not connected. Skipped.** The other target still runs.
+If a drive is unplugged when a backup runs, the targets on that drive are skipped and the log says **external drive … is not connected. Skipped.** The other targets still run.
 
 ---
 
-## 8. Step 3: Options
+## 7. Step 2: Options
 
-![Step 3 Options](screenshots/06-options.png)
+![Step 2 Options](screenshots/06-options.png)
 
 The defaults are safe. Change something only if you know why.
 
 | Option | What it does |
 |---|---|
-| **Mirror deletions (one-way targets only)** | Makes a one-way backup an **exact copy**: when you delete a file in the source folder, it is also deleted from the backup. **Off by default** so nothing is lost by accident. When it is on, **Back up now** first shows a warning box ("Mirror deletions is ON"): read it, and run a **Preview** first. It does not apply to two-way targets, which never delete. |
 | **External drive is exFAT/FAT32** | Tick this if your drive is formatted as exFAT or FAT32 (common for drives shared between Windows and Mac). These formats cannot store file permissions or owners, and the copy would otherwise report errors. Not sure? Open the drive in Finder → **Get Info**, or File Explorer → **Properties** and look at "Format" / "File system". |
 | **Choose logo…** | Puts your own picture in the sidebar in place of the ursoSYNC mark. PNG, JPG, GIF or WebP. |
 | **Choose banner…** | Shows your own wide picture on the Back up page. |
@@ -232,9 +242,9 @@ The defaults are safe. Change something only if you know why.
 
 ---
 
-## 9. Step 4: Schedule
+## 8. Step 3: Schedule
 
-![Step 4 Schedule](screenshots/07-schedule.png)
+![Step 3 Schedule](screenshots/07-schedule.png)
 
 Let your computer run the saved backup by itself, even when the ursoSYNC window is closed.
 
@@ -257,9 +267,9 @@ Tips:
 
 ---
 
-## 10. Step 5: Back up
+## 9. Step 4: Back up
 
-![Step 5 Back up, ready to run](screenshots/08-backup-ready.png)
+![Step 4 Back up, ready to run](screenshots/08-backup-ready.png)
 
 The page shows a summary of what will happen (source, targets, modes, schedule) and the buttons:
 
@@ -287,15 +297,15 @@ The log lists each file that would be copied. Nothing is changed. If something l
 | **Red** | An error. |
 | **Grey** | Details such as the exact `rsync` command. |
 
-At the end the log says **finished OK** or **finished WITH PROBLEMS**. If there were problems, scroll up to the red lines, or see [Troubleshooting](#17-troubleshooting).
+At the end the log says **finished OK** or **finished WITH PROBLEMS**. If there were problems, scroll up to the red lines, or see [Troubleshooting](#16-troubleshooting).
 
 The command ursoSYNC runs is `rsync -avh` plus a few exclusions. It skips macOS junk files (`.DS_Store`, `.Trashes`, `.Spotlight-V100`, `.fseventsd`), so they never clutter your backup.
 
 ---
 
-## 11. Tools
+## 10. Tools
 
-### 11.1 Terminal
+### 10.1 Terminal
 
 ![The Terminal tool](screenshots/11-terminal.png)
 
@@ -308,7 +318,7 @@ A small command line inside the app. Type a command and press **Enter**.
 
 You never *need* the Terminal to use ursoSYNC. It is there if you want to check something quickly, for example `ls /Volumes`.
 
-### 11.2 Problems
+### 10.2 Problems
 
 When everything is fine, the page says so:
 
@@ -322,7 +332,11 @@ What each message means and how to fix it:
 
 | Message | Fix |
 |---|---|
-| Choose the folder to back up. | Go to Step 1 and pick a folder. |
+| Choose at least one folder to back up. | Go to Step 1 and add a folder. |
+| … would be copied inside the copy of … | One folder's **to** is inside another folder's copy on the same computer or drive. In Step 1, give it a **to** folder side by side with the other, not inside it. |
+| … go to the same folder … | Give each copy its own **to** folder in Step 1. |
+| … has no target yet | Press **+ Other computer** or **+ External drive** under that folder. |
+| This folder is in the list twice | Remove one of them with **✕**. |
 | The source folder does not exist | The folder was moved or deleted. Choose it again. |
 | Pick a specific folder, not your whole disk or home folder root. | Choose a folder *inside* your home folder. |
 | Turn on at least one backup target. | Tick the other computer, the drive, or both. |
@@ -335,7 +349,7 @@ What each message means and how to fix it:
 | Enter a folder name on the external drive. | Fill in **Folder on drive**. |
 | The backup folder cannot be the same as the source folder. | Use a different folder name or place. |
 
-### 11.3 Ask Claude (change the app by asking)
+### 10.3 Ask Claude (change the app by asking)
 
 ![The Ask Claude tool](screenshots/14-ask-claude.png)
 
@@ -362,7 +376,7 @@ An optional helper for people who like to adapt the app: describe a change in pl
 
 You do not need this tool for normal backups.
 
-### 11.4 Guide
+### 10.4 Guide
 
 ![The Guide page](screenshots/15-guide.png)
 
@@ -370,7 +384,7 @@ A built-in quick start and a shortcut list, always one click away.
 
 ---
 
-## 12. Command palette and keyboard shortcuts
+## 11. Command palette and keyboard shortcuts
 
 ![The command palette](screenshots/16-command-palette.png)
 
@@ -378,7 +392,7 @@ Press **Cmd+Shift+P** (Ctrl+Shift+P on Windows and Linux), type a few letters of
 
 - Run: Back up now / Preview backup (dry run) / Stop
 - Other computer: Set up secure login / Test connection / Scan network for computers / Browse folders on it
-- Choose folder to back up
+- Add a folder to back up
 - Save settings
 - Go to any step or tool
 
@@ -394,7 +408,7 @@ Press **Cmd+Shift+P** (Ctrl+Shift+P on Windows and Linux), type a few letters of
 
 ---
 
-## 13. Light, dark and text size
+## 12. Light, dark and text size
 
 ![Targets in the light theme](screenshots/17-targets-light.png)
 
@@ -404,13 +418,13 @@ At the bottom of the sidebar, choose **Light**, **Auto** or **Dark**, and one of
 
 ---
 
-## 14. The web page version
+## 13. The web page version
 
 Run `ursosync --web` (from the source version) to get the same app in your web browser. The link it prints (and usually opens by itself) looks like `http://127.0.0.1:8765`.
 
 ![The web version, Folder step](screenshots/19-web-folder.png)
 
-![The web version, Targets step](screenshots/20-web-targets.png)
+![The web version, the targets cards of step 1](screenshots/20-web-targets.png)
 
 ![The web version, Back up step](screenshots/21-web-backup.png)
 
@@ -426,7 +440,7 @@ Good to know:
 
 ---
 
-## 15. Where ursoSYNC keeps its files
+## 14. Where ursoSYNC keeps its files
 
 | What | Where |
 |---|---|
@@ -441,11 +455,11 @@ The setting **Engine** in `config.json` can be `auto` (default), `rsync` or `pyt
 
 ---
 
-## 16. Safety: what ursoSYNC will and will not do
+## 15. Safety: what ursoSYNC will and will not do
 
 - It **never changes or deletes your source folder** in one-way mode.
 - It **never deletes on the other side in two-way mode.** Deleted files come back; conflicts are kept as `.conflict-` copies.
-- **Mirror deletions** is off until you turn it on, and it asks you to confirm before every run that could delete.
+- Every folder starts as **Backup**; **Mirror** only applies to the folders you set to it, and ursoSYNC asks you to confirm before every run that could delete.
 - It refuses to back up your whole disk or home folder, and refuses very shallow target paths.
 - It **never stores your password.** Only a key file in `~/.ssh` is created.
 - It sends **nothing over the internet** to the developers: no tracking, no accounts. Everything is free and open source (MIT).
@@ -455,7 +469,7 @@ A backup is only a backup if you can get the files back. Once in a while, open t
 
 ---
 
-## 17. Troubleshooting
+## 16. Troubleshooting
 
 | What you see | Why, and what to do |
 |---|---|
@@ -465,10 +479,11 @@ A backup is only a backup if you can get the files back. Once in a while, open t
 | **Host key verification failed** | The other computer was reinstalled and has a new identity. On this computer remove its old line from `~/.ssh/known_hosts`, then run **Set up secure login…** again. |
 | **Browse…** shows nothing | Set up the secure login first and make sure **Test connection** says Connected. |
 | **external drive is not connected. Skipped.** | The drive is unplugged or sleeping. Plug it in, click **↻**, and run again. |
-| Errors about permissions on the drive | Tick **External drive is exFAT/FAT32** in Step 3. |
+| Errors about permissions on the drive | Tick **External drive is exFAT/FAT32** in Step 2. |
 | Scheduled run did nothing | The computer was off or asleep. On a Mac, allow Full Disk Access for ursoSYNC. Check the log file (section 15). |
 | **Ask Claude says Claude Code was not found** | Install Claude Code and run `claude` once in a terminal to sign in. |
 | **Windows: "ssh-keygen not found"** | Turn on **OpenSSH Client**: Settings → Apps → Optional features → Add a feature. |
+| **WARNING: no permission to read …; skipped** | ursoSYNC may not open that folder (on this computer or the other one), for example because it belongs to another user or macOS protects it. It is left out: nothing in it is copied, changed or deleted, and the rest of the folder is synced. To include it, fix its permissions (`ls -ld` shows the owner) or give ursoSYNC / Remote Login Full Disk Access on that Mac. |
 | The two-way sync left `.conflict-` files | Both sides changed the same file. Open both, keep the one you want, and delete the other. |
 | The app does not open on Linux AppImage | Make sure the file is executable (section 2). On very new systems, install `libfuse2`, or run it with `--appimage-extract-and-run`. |
 
@@ -476,17 +491,17 @@ Still stuck? Open an issue at <https://github.com/ursomics/ursoSYNC/issues> and 
 
 ---
 
-## 18. Frequently asked questions
+## 17. Frequently asked questions
 
 **Is my first backup slow?** Yes, the first copy moves everything. Later ones only move what changed.
 
-**Can I back up several folders?** Use one run per folder for now: change Step 1, run, repeat. A schedule runs the folder that is saved.
+**Can I back up several folders?** Yes. Drag them all into Step 1. Each one has its own list of targets (computers and drives), each with its own Backup, Mirror or Two-way rule and its own folder there. **Back up now** and the schedule run all of them, one after the other.
 
 **Does it compress or encrypt the files?** No. The copy is an ordinary folder you can open anywhere. Data sent to another computer travels through an encrypted SSH connection.
 
 **Does it keep old versions of a file?** No. One-way keeps the *latest* copy; it is not a version history. (Two-way keeps an older conflicting version as a `.conflict-` file.)
 
-**What if I rename a folder?** It is treated as a new folder. The old name stays on the backup unless Mirror deletions is on.
+**What if I rename a folder?** It is treated as a new folder. The old name stays on the backup (Mirror only deletes inside that folder's own target folder).
 
 **Can I use it with a NAS?** Yes, if it offers SSH and rsync, and you have its username. Use its name or IP in **Computer**.
 
@@ -496,9 +511,9 @@ Still stuck? Open an issue at <https://github.com/ursomics/ursoSYNC/issues> and 
 
 ---
 
-## 19. Uninstall and turn things off
+## 18. Uninstall and turn things off
 
-- **Stop automatic backups:** Step 4 Schedule → **Off** → **Apply schedule**.
+- **Stop automatic backups:** Step 3 Schedule → **Off** → **Apply schedule**.
 - **Remove the secure login:** delete `~/.ssh/id_ursosync` and `~/.ssh/id_ursosync.pub` on this computer, and delete the line ending in `ursosync@…` from `~/.ssh/authorized_keys` on the other computer.
 - **Remove your settings:** delete the settings folder listed in section 15.
 - **Remove the app:**
@@ -510,7 +525,7 @@ Your backed-up files are **never** removed by uninstalling.
 
 ---
 
-## 20. Credits and license
+## 19. Credits and license
 
 ursoSYNC™ is part of the **ursoSOFT** family from **Ursomics** (<https://github.com/ursomics>).
 
